@@ -244,3 +244,109 @@ code { font-size: .82rem; background: rgba(243,236,225,.1); padding: 2px 6px; bo
   .ctl.ban small { display: none; }
   .ctl.ban span { margin-top: 0; }
 }
+
+/* ================================================================== */
+/* Zakładki                                                            */
+/* ================================================================== */
+.topbar { gap: 12px; }
+.tabs {
+  display: flex; padding: 3px; border-radius: 999px;
+  background: rgba(243, 236, 225, .06); border: 1px solid var(--line);
+}
+.tabs button { padding: 6px 16px; border-radius: 999px; color: var(--muted); font-weight: 600; font-size: .92rem; }
+.tabs button[aria-selected="true"] { background: var(--ink); color: var(--bg); }
+
+/* ================================================================== */
+/* Klimaty (wybór stylów)                                              */
+/* ================================================================== */
+.stylegrid { display: flex; flex-wrap: wrap; gap: 8px; margin: 26px 0 28px; }
+.settings .stylegrid { margin: 4px 0 8px; }
+.stylegrid button {
+  padding: 7px 13px; border-radius: 999px; border: 1px solid var(--line);
+  color: var(--muted); font-size: .92rem; transition: background .15s, color .15s;
+}
+.stylegrid button:hover { color: var(--ink); border-color: rgba(243,236,225,.35); }
+.stylegrid button[data-state="liked"] { background: var(--accent); border-color: var(--accent); color: #1a0e08; font-weight: 600; }
+.stylegrid button[data-state="muted"] { text-decoration: line-through; opacity: .5; }
+
+/* ================================================================== */
+/* Feed                                                                */
+/* ================================================================== */
+body.feed-mode { height: 100dvh; overflow: hidden; display: flex; flex-direction: column; }
+.feed-view { flex: 1; min-height: 0; padding: 0; }
+.feed {
+  height: 100%; overflow-y: auto; scroll-snap-type: y mandatory;
+  overscroll-behavior: contain; scrollbar-width: none;
+  overflow-anchor: none; /* nowe elementy wstawiane nad loaderem nie mogą przesuwać widoku */
+}
+.feed::-webkit-scrollbar { display: none; }
+.fitem, .feed-loader {
+  height: 100%; scroll-snap-align: start; scroll-snap-stop: always;
+  display: flex; align-items: center; justify-content: center; gap: 28px;
+  padding: 8px 16px 24px;
+}
+.feed-loader { flex-direction: column; color: var(--muted); gap: 0; text-align: center; }
+.feed.has-items .feed-loader { height: 140px; scroll-snap-align: none; }
+.fcard { width: min(440px, 86vw, 58vh); }
+.fcover { cursor: pointer; }
+.fstate {
+  position: absolute; inset: 0; display: grid; place-items: center; font-size: 3rem;
+  background: rgba(0,0,0,.25); opacity: 0; transition: opacity .2s; pointer-events: none;
+}
+.fitem.paused .fstate { opacity: 1; }
+.heart-pop {
+  position: absolute; inset: 0; display: grid; place-items: center; font-size: 7rem;
+  color: var(--accent); opacity: 0; pointer-events: none; text-shadow: 0 10px 40px rgba(0,0,0,.4);
+}
+.heart-pop.go { animation: heart .7s ease-out; }
+@keyframes heart {
+  0% { opacity: 0; transform: scale(.4); }
+  30% { opacity: 1; transform: scale(1.1); }
+  100% { opacity: 0; transform: scale(1.3); }
+}
+.why { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.why span {
+  font-size: .78rem; padding: 3px 10px; border-radius: 999px;
+  background: rgba(143, 211, 200, .1); color: var(--accent-2); border: 1px solid rgba(143, 211, 200, .3);
+}
+.why span.exp { background: rgba(255, 106, 61, .12); color: var(--accent); border-color: rgba(255, 106, 61, .4); }
+.why::before { content: "Dlaczego:"; font-size: .78rem; color: var(--muted); padding: 3px 2px; }
+
+.rail { display: flex; flex-direction: column; gap: 14px; }
+.rail button, .rail a {
+  display: grid; place-items: center; width: 60px; height: 60px; border-radius: 50%;
+  background: rgba(243, 236, 225, .07); border: 1px solid var(--line); text-decoration: none;
+  transition: transform .12s, background .15s;
+}
+.rail span { font-size: 1.35rem; line-height: 1; margin-top: 6px; }
+.rail small { font-size: .58rem; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; margin-top: -10px; }
+.rail button:hover, .rail a:hover { transform: scale(1.07); background: rgba(243, 236, 225, .14); }
+.rail [data-a="like"].on { background: var(--accent); color: #1a0e08; border-color: transparent; }
+.rail [data-a="like"].on small { color: rgba(26,14,8,.7); }
+.rail [data-a="dig"] { color: var(--accent-2); }
+
+/* ================================================================== */
+/* Panel „Twój gust”                                                   */
+/* ================================================================== */
+.range { display: grid; gap: 6px; }
+.range input { accent-color: var(--accent); width: 100%; }
+.prow { display: grid; grid-template-columns: 1fr 96px auto; gap: 10px; align-items: center; font-size: .9rem; }
+.plabel { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pbar { position: relative; height: 6px; border-radius: 3px; background: var(--line); }
+.pbar::after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: rgba(243,236,225,.3); }
+.pbar i { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
+.pbar i.pos { background: var(--accent); }
+.pbar i.neg { background: var(--muted); opacity: .6; }
+.pbtn { display: flex; gap: 2px; }
+.pbtn button { width: 26px; height: 26px; border-radius: 6px; color: var(--muted); }
+.pbtn button:hover { background: rgba(243,236,225,.1); color: var(--ink); }
+
+@media (max-width: 640px) {
+  .brand-name, .pill .label { display: none; }
+  .tabs button { padding: 6px 12px; }
+  .fitem { flex-direction: column; gap: 12px; padding: 4px 16px 16px; }
+  .fcard { width: min(92vw, 46vh); }
+  .rail { flex-direction: row; gap: 12px; }
+  .rail button, .rail a { width: 54px; height: 54px; }
+  .stylegrid { margin: 18px 0 22px; }
+}

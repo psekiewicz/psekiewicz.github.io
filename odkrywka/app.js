@@ -33,11 +33,15 @@ function loadStore() {
   const def = {
     settings: { maxFans: 100000, autoplay: true, skipExplicit: false, clientId: '' },
     seeds: [], liked: [], seenArtists: [], seenTracks: [], banned: [],
+    feed: {
+      w: {}, n: {}, names: {}, explore: 0.25, started: false, heard: 0, events: 0,
+      recent: [], usedPlaylists: [], likedArtists: [], artistTags: {},
+    },
   };
   try {
     const s = JSON.parse(localStorage.getItem(STORE_KEY));
     if (!s) return def;
-    return { ...def, ...s, settings: { ...def.settings, ...s.settings } };
+    return { ...def, ...s, settings: { ...def.settings, ...s.settings }, feed: { ...def.feed, ...s.feed } };
   } catch { return def; }
 }
 
@@ -441,6 +445,7 @@ async function playLiked(id) {
   if (likedPlayingId === id) { stopLikedPreview(); renderLiked(); return; }
   stopLikedPreview();
   if (current) current.audio.pause();
+  window.pauseFeed?.();
   try {
     // Linki do podglądów wygasają, więc pobieramy świeży.
     const t = await dz(`/track/${id}`, {}, { cache: false });
@@ -752,24 +757,36 @@ $('#depthOptions').addEventListener('click', (e) => {
 
 $('#startBtn').addEventListener('click', startDiscovery);
 $('#backToSetup').addEventListener('click', goSetup);
-$('#brand').addEventListener('click', goSetup);
+
+const VIEWS = ['feedIntroView', 'feedView', 'setupView', 'discoverView'];
+
+// Przełącza widok i zakładkę. feed.js podpina się przez window.onViewChange.
+function showView(id) {
+  for (const v of VIEWS) $('#' + v).hidden = v !== id;
+  const tab = id.startsWith('feed') ? 'feed' : 'dig';
+  document.querySelectorAll('.tabs [data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+  document.body.classList.toggle('feed-mode', id === 'feedView');
+  window.onViewChange?.(id);
+}
 
 function startDiscovery() {
   if (!store.seeds.length) return;
   clearQueue();
   engine.reset(store.seeds);
-  $('#setupView').hidden = true;
-  $('#discoverView').hidden = false;
+  showView('discoverView');
   showNext();
 }
 
-function goSetup() {
+function leaveDig() {
   stopCurrent();
   clearQueue();
   current = null;
-  $('#discoverView').hidden = true;
-  $('#setupView').hidden = false;
   $('#ambient').classList.remove('on');
+}
+
+function goSetup() {
+  leaveDig();
+  showView('setupView');
 }
 
 /* ------------------------------------------------------------------ */

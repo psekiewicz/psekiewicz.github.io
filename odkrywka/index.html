@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Odkrywka: kopanie w muzyce</title>
-  <meta name="description" content="Prototyp aplikacji do odkrywania muzyki: podobni artyści, 30-sekundowe podglądy, szybkie decyzje i eksport do Spotify.">
+  <title>Odkrywka: odkrywanie muzyki</title>
+  <meta name="description" content="Prototyp aplikacji do odkrywania muzyki: przewijany feed uczący się gustu, kopanie po podobnych artystach i eksport do Spotify.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
@@ -14,18 +14,44 @@
   <div class="ambient" id="ambient" aria-hidden="true"></div>
 
   <header class="topbar">
-    <button class="brand" id="brand" title="Wróć do wyboru punktu startowego">
+    <button class="brand" id="brand" title="Odkrywka">
       <span class="brand-mark" aria-hidden="true">◐</span>
-      <span>Odkrywka</span>
+      <span class="brand-name">Odkrywka</span>
     </button>
+    <nav class="tabs" role="tablist" aria-label="Tryb">
+      <button role="tab" data-tab="feed" aria-selected="true">Feed</button>
+      <button role="tab" data-tab="dig" aria-selected="false">Kopanie</button>
+    </nav>
     <div class="topbar-actions">
-      <button class="pill" id="openLiked">♥ Polubione <span class="count" id="likedCount">0</span></button>
+      <button class="pill" id="openProfile" title="Czego nauczył się algorytm">✦ <span class="label">Twój gust</span></button>
+      <button class="pill" id="openLiked" title="Polubione">♥ <span class="label">Polubione</span> <span class="count" id="likedCount">0</span></button>
       <button class="pill ghost" id="openSettings" aria-label="Ustawienia">⚙</button>
     </div>
   </header>
 
-  <!-- ============ START ============ -->
-  <main class="view" id="setupView">
+  <!-- ============ FEED: START ============ -->
+  <main class="view" id="feedIntroView">
+    <section class="setup">
+      <p class="eyebrow">Feed, który uczy się Ciebie, a nie wpycha hity</p>
+      <h1>Co Ci gra?</h1>
+      <p class="lede">Zaznacz kilka klimatów albo nic, wtedy zacznę od mieszanki. Potem po prostu przewijaj. Algorytm patrzy, co przewijasz po dwóch sekundach, czego słuchasz do końca i co lubisz, i na tej podstawie dobiera <b>gatunki, epokę, tempo, energię i popularność</b>. Wszystko, czego się nauczył, widzisz i możesz poprawić w „✦ Twój gust”.</p>
+      <div class="stylegrid" id="introStyles"></div>
+      <button class="cta" id="feedStart">Zaczynamy →</button>
+    </section>
+  </main>
+
+  <!-- ============ FEED ============ -->
+  <main class="view feed-view" id="feedView" hidden>
+    <div class="feed" id="feed">
+      <div class="feed-loader" id="feedLoader">
+        <div class="spinner" aria-hidden="true"></div>
+        <p id="feedLoaderText">Szukam muzyki dla Ciebie…</p>
+      </div>
+    </div>
+  </main>
+
+  <!-- ============ KOPANIE: START ============ -->
+  <main class="view" id="setupView" hidden>
     <section class="setup">
       <p class="eyebrow">Nie algorytm „więcej tego samego”, tylko ręczne kopanie</p>
       <h1>Od kogo zaczynamy?</h1>
@@ -112,6 +138,28 @@
     </div>
   </aside>
 
+  <!-- ============ TWÓJ GUST ============ -->
+  <aside class="drawer" id="profileDrawer" aria-hidden="true">
+    <div class="drawer-head">
+      <h2>Twój gust</h2>
+      <button class="pill ghost" data-close>✕</button>
+    </div>
+    <div class="settings">
+      <p class="hint">Tego nauczył się feed z Twojego słuchania. Nic nie jest ukryte: ＋ i − poprawiają wagę ręcznie.</p>
+      <p class="hint" id="profileStats"></p>
+      <label class="range">
+        <span>Przygoda: <b id="exploreVal"></b></span>
+        <input type="range" id="exploreRange" min="0" max="60" step="5">
+      </label>
+      <p class="hint">Tyle utworów w feedzie to eksperymenty spoza Twojego profilu.</p>
+      <div id="profileGroups"></div>
+      <h3>Klimaty</h3>
+      <p class="hint">Kliknięcie przełącza: lubię → nie chcę → obojętne.</p>
+      <div class="stylegrid" id="profileStyles"></div>
+      <button class="pill danger" id="resetProfile">Wyzeruj gust i zacznij od nowa</button>
+    </div>
+  </aside>
+
   <!-- ============ USTAWIENIA ============ -->
   <aside class="drawer" id="settingsDrawer" aria-hidden="true">
     <div class="drawer-head">
@@ -142,5 +190,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="app.js"></script>
+  <script src="feed.js"></script>
 </body>
 </html>
