@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Odkrywka: kopanie w muzyce</title>
+  <meta name="description" content="Prototyp aplikacji do odkrywania muzyki: podobni artyści, 30-sekundowe podglądy, szybkie decyzje i eksport do Spotify.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="ambient" id="ambient" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <button class="brand" id="brand" title="Wróć do wyboru punktu startowego">
+      <span class="brand-mark" aria-hidden="true">◐</span>
+      <span>Odkrywka</span>
+    </button>
+    <div class="topbar-actions">
+      <button class="pill" id="openLiked">♥ Polubione <span class="count" id="likedCount">0</span></button>
+      <button class="pill ghost" id="openSettings" aria-label="Ustawienia">⚙</button>
+    </div>
+  </header>
+
+  <!-- ============ START ============ -->
+  <main class="view" id="setupView">
+    <section class="setup">
+      <p class="eyebrow">Nie algorytm „więcej tego samego”, tylko ręczne kopanie</p>
+      <h1>Od kogo zaczynamy?</h1>
+      <p class="lede">Wybierz 1–5 artystów, których lubisz. Odkrywka idzie po sieci podobieństw coraz dalej od nich i puszcza Ci po jednym utworze od każdego nowego wykonawcy. Ty decydujesz: <b>dalej</b>, <b>lubię</b> albo <b>wgłąb</b>.</p>
+
+      <div class="search">
+        <input id="seedInput" type="search" autocomplete="off" placeholder="Wpisz artystę, np. Portishead, Taco Hemingway, Khruangbin…" aria-label="Szukaj artysty">
+        <ul class="search-results" id="seedResults" role="listbox"></ul>
+      </div>
+
+      <div class="chips" id="seedChips"></div>
+      <button class="linkish" id="seedsFromLiked" hidden>+ dodaj artystów z polubionych</button>
+
+      <fieldset class="depth">
+        <legend>Jak głęboko pod ziemię?</legend>
+        <div class="depth-options" id="depthOptions"></div>
+        <p class="hint" id="depthHint"></p>
+      </fieldset>
+
+      <button class="cta" id="startBtn" disabled>Zaczynamy kopać →</button>
+    </section>
+  </main>
+
+  <!-- ============ ODKRYWANIE ============ -->
+  <main class="view" id="discoverView" hidden>
+    <section class="stage">
+      <div class="loading" id="loading" hidden>
+        <div class="spinner" aria-hidden="true"></div>
+        <p id="loadingText">Szukam czegoś nowego…</p>
+      </div>
+
+      <article class="card" id="card" hidden>
+        <div class="cover-wrap">
+          <img class="cover" id="cover" alt="">
+          <button class="play" id="playBtn" aria-label="Odtwórz / pauza">▶</button>
+          <div class="progress"><div class="progress-bar" id="progressBar"></div></div>
+          <div class="swipe-label like" aria-hidden="true">LUBIĘ</div>
+          <div class="swipe-label skip" aria-hidden="true">DALEJ</div>
+        </div>
+        <div class="meta">
+          <h2 id="trackTitle"></h2>
+          <p class="artist"><span id="artistName"></span> <span class="fans" id="fans"></span></p>
+          <p class="album" id="albumName"></p>
+          <p class="trail" id="trail"></p>
+          <p class="links">
+            <a id="spotifyLink" target="_blank" rel="noopener">Szukaj w Spotify ↗</a>
+            <a id="deezerLink" target="_blank" rel="noopener">Deezer ↗</a>
+          </p>
+        </div>
+      </article>
+
+      <div class="empty" id="empty" hidden>
+        <h2>Ślepa uliczka</h2>
+        <p>Nie znalazłem więcej artystów spełniających warunki. Zmień „głębokość” w ustawieniach albo dodaj innych artystów na start.</p>
+        <button class="cta" id="backToSetup">Zmień punkt startowy</button>
+      </div>
+    </section>
+
+    <nav class="controls" id="controls" aria-label="Decyzja">
+      <button class="ctl ban" id="banBtn" title="Nie pokazuj tego artysty ani jego okolic (B)"><span>⊘</span><small>Nie to</small></button>
+      <button class="ctl skip" id="skipBtn" title="Następny (←)"><span>✕</span><small>Dalej</small></button>
+      <button class="ctl deeper" id="deeperBtn" title="Idź w stronę tego artysty (↓)"><span>⤓</span><small>Wgłąb</small></button>
+      <button class="ctl like" id="likeBtn" title="Lubię (→)"><span>♥</span><small>Lubię</small></button>
+    </nav>
+    <p class="keys">← dalej · → lubię · ↓ wgłąb · spacja pauza · B nie to</p>
+    <p class="session-stats" id="sessionStats"></p>
+  </main>
+
+  <!-- ============ POLUBIONE ============ -->
+  <aside class="drawer" id="likedDrawer" aria-hidden="true">
+    <div class="drawer-head">
+      <h2>Polubione</h2>
+      <button class="pill ghost" data-close>✕</button>
+    </div>
+    <ol class="liked-list" id="likedList"></ol>
+    <p class="hint" id="likedEmpty">Na razie pusto. Polub coś w trakcie odkrywania.</p>
+    <div class="drawer-foot">
+      <button class="cta small" id="exportSpotify">Zapisz jako playlistę w Spotify</button>
+      <div class="row">
+        <button class="pill" id="copyList">Kopiuj listę</button>
+        <button class="pill" id="downloadCsv">Pobierz CSV</button>
+      </div>
+      <p class="hint" id="exportStatus" role="status"></p>
+    </div>
+  </aside>
+
+  <!-- ============ USTAWIENIA ============ -->
+  <aside class="drawer" id="settingsDrawer" aria-hidden="true">
+    <div class="drawer-head">
+      <h2>Ustawienia</h2>
+      <button class="pill ghost" data-close>✕</button>
+    </div>
+    <div class="settings">
+      <label class="toggle"><input type="checkbox" id="autoplayToggle"> Automatycznie odtwarzaj podgląd</label>
+      <label class="toggle"><input type="checkbox" id="explicitToggle"> Pomijaj utwory oznaczone jako explicit</label>
+
+      <h3>Połączenie ze Spotify</h3>
+      <p class="hint">Spotify nie udostępnia już podobnych artystów ani rekomendacji przez API, więc odkrywanie działa na danych Deezera. Spotify służy tylko do zapisania polubionych jako playlisty. Żeby to włączyć:</p>
+      <ol class="steps">
+        <li>Wejdź na <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com/dashboard</a> i utwórz aplikację (Web API).</li>
+        <li>Jako <i>Redirect URI</i> dodaj dokładnie: <code id="redirectUri"></code></li>
+        <li>W zakładce <i>User Management</i> dodaj swój e-mail ze Spotify (aplikacje w trybie developerskim działają tylko dla dodanych osób).</li>
+        <li>Wklej poniżej <i>Client ID</i>.</li>
+      </ol>
+      <input id="clientIdInput" type="text" placeholder="Spotify Client ID" spellcheck="false">
+
+      <h3>Historia</h3>
+      <p class="hint" id="historyInfo"></p>
+      <button class="pill danger" id="resetHistory">Wyczyść historię (pozwól wracać do widzianych artystów)</button>
+    </div>
+  </aside>
+  <div class="scrim" id="scrim" hidden></div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
