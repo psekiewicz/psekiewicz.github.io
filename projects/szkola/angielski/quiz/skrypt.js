@@ -3,7 +3,7 @@ zawodnicy = [
 ];
 pytania = [
     {
-        tresc: "Co oznacza słowo 'sausages'?",
+        tresc: "Co oznacza słowo 'sausage'?",
         odpowiedzi: [
             {
                 tresc: "sos",
@@ -49,7 +49,7 @@ pytania = [
         ]
     },
     {
-        tresc: "Po angielsku 'marchewki' to:",
+        tresc: "Po angielsku 'marchewka' to:",
         odpowiedzi: [
             {
                 tresc: "ham",
@@ -60,7 +60,7 @@ pytania = [
                 punkty: []
             },
             {
-                tresc: "carrots",
+                tresc: "carrot",
                 punkty: [
                     { zawodnik: "uczen", wartosc: 1 }
                 ]
