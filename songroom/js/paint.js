@@ -1,7 +1,7 @@
 // Wet paint: a white void where the song is painted around you.
 // Each brush stroke records one band. Its thickness at any point is how loud that band was when the brush
 // passed, so the paint hanging in the air is the last five seconds of the song. Every hit makes the wet paint jump.
-import { THREE, U, C, material, mesh, instanced, dome, strips, rand } from './kit.js';
+import { THREE, U, C, material, mesh, instanced, dome, strips, rand, scatter } from './kit.js';
 
 const SPEED = 5.2, SECONDS = 5, SEGS = 300;
 const STRIPES = 9;
@@ -34,7 +34,9 @@ vec3 wet(vec3 n,vec3 v,vec3 c){
 }
 // Bristle marks: grooves along the stroke, and a second colour that never quite mixed in.
 vec3 brushed(vec3 n,vec3 w,vec3 v,float across,float along,float a,float b,float seed){
-  float g1=noise(vec3(across*7.,along*.35,seed)),g2=noise(vec3(across*17.,along*.8,seed+9.));
+  float g1,g2;
+  if(uDetail>.5){ g1=noise(vec3(across*7.,along*.35,seed)); g2=noise(vec3(across*17.,along*.8,seed+9.)); }
+  else { g1=.5+.42*sin(across*8.+seed*3.+sin(along*.5)*.8); g2=.5+.42*sin(across*23.+seed*7.+sin(along*.9)); } // cheap bristles
   // blend the bristles away once they are finer than the pixels
   float px=fwidth(across),fine=1.-smoothstep(.015,.055,px),broad=1.-smoothstep(.05,.16,px);
   g2=mix(.5,g2,fine); g1=mix(.5,g1,broad);
@@ -184,7 +186,7 @@ vec4 shade(){ return vec4(brushed(normalize(vN),vW,normalize(cameraPosition-vP),
 
   // Paint runs: drips that start where the brush pressed hard and grow with age
   const DRIPS = 13;
-  const drips = instanced(tube(9, 7), material(`${brush}
+  const drips = scatter(instanced(tube(9, 7), material(`${brush}
 attribute float aD; varying vec3 vN,vP; varying float vC;
 void main(){
   float gap=${(SPEED * SECONDS / DRIPS).toFixed(4)}; float n=floor(head()/gap)-aD,u=n*gap+hash(vec3(n,aS.z,1.))*gap*.8;
@@ -199,7 +201,7 @@ void main(){
 varying vec3 vN,vP; varying float vC;
 vec4 shade(){ return vec4(wet(normalize(vN),normalize(cameraPosition-vP),pal(vC)),1.); }`, solid), STROKES.length * DRIPS, {
     aS: [4, (i) => STROKES[i % STROKES.length].slice(0, 4)], aB: [4, (i) => STROKES[i % STROKES.length].slice(4)], aD: [1, (i) => [Math.floor(i / STROKES.length)]],
-  });
+  }));
 
   const band = instanced(ribbon(300, tube(300, 8)), material(`${lane}
 varying vec3 vN,vW,vP; varying vec4 vS;
@@ -285,7 +287,7 @@ vec4 shade(){
 
   // Drops thrown up where a splat lands
   const FLY = 18;
-  const drops = instanced(new THREE.SphereGeometry(1, 9, 6), material(`${splat}
+  const drops = scatter(instanced(new THREE.SphereGeometry(1, 9, 6), material(`${splat}
 attribute vec2 aI; varying vec3 vN,vP; varying float vC;
 void main(){
   int i=int(aI.x+.5); vec4 a=uSplat[i],b=uSplatB[i]; float t=uTime-a.w;
@@ -299,7 +301,7 @@ void main(){
 }`, `${wet}
 varying vec3 vN,vP; varying float vC;
 vec4 shade(){ return vec4(wet(normalize(vN),normalize(cameraPosition-vP),pal(vC)),1.); }`, { uniforms: S }), SPLATS * FLY,
-  { aI: [2, (i) => [i % SPLATS, Math.floor(i / SPLATS)]] });
+  { aI: [2, (i) => [i % SPLATS, Math.floor(i / SPLATS)]] }));
 
   // At the start of a new part, paint pours down out of the white all around you, then runs dry
   const pours = instanced(tube(26, 8), material(`
@@ -317,7 +319,7 @@ vec4 shade(){ return vec4(wet(normalize(vN),normalize(cameraPosition-vP),pal(vC)
   { aS: [4, (i) => [(i + rand(.8)) / 30 * Math.PI * 2, rand(5, 10), rand(.06, .19), rand()]] });
 
   // Beads of paint hanging still in the air, close enough to lean around
-  const beads = instanced(new THREE.SphereGeometry(1, 18, 13), material(`
+  const beads = scatter(instanced(new THREE.SphereGeometry(1, 18, 13), material(`
 attribute vec4 aS; varying vec3 vN,vP; varying float vC;
 void main(){
   float k=spec(aS.w*.9),a=aS.x+uFlow*.025; vec3 c=vec3(cos(a)*aS.y*(1.+uSnap*.07),aS.z+sin(uTime*.5+aS.w*40.)*.08+uKick*(.1+aS.w*.3),sin(a)*aS.y*(1.+uSnap*.07));
@@ -328,7 +330,7 @@ void main(){
 }`, `${wet}
 varying vec3 vN,vP; varying float vC;
 vec4 shade(){ return vec4(wet(normalize(vN),normalize(cameraPosition-vP),pal(vC)),1.); }`, { uniforms: { uPal: paints } }), 110,
-  { aS: [4, () => [rand(Math.PI * 2), 1.1 + rand() ** 1.5 * 5, rand(.4, 4), rand()]] });
+  { aS: [4, () => [rand(Math.PI * 2), 1.1 + rand() ** 1.5 * 5, rand(.4, 4), rand()]] }));
 
   // Slightly under full white: easier on the eyes in a headset, and highlights can still outshine it
   const nothing = dome(`c=mix(${C('#f4f4f3')},${C('#e6e9ee')},smoothstep(.15,1.,abs(d.y)));`);

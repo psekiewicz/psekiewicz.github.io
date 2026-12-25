@@ -37,12 +37,28 @@
     <label class="switch"><input id="lyrics" type="checkbox" checked><span>Show lyrics</span><small id="about-lyrics" aria-live="polite"></small></label>
     <label class="switch" id="follow-row"><input id="follow" type="checkbox" checked><span>Follow the song</span><small id="about" aria-live="polite"></small></label>
 
-    <fieldset id="intensity">
+    <fieldset id="intensity" class="choices">
       <legend>Movement</legend>
       <label><input type="radio" name="intensity" value="0.5"><span>Calm</span></label>
       <label><input type="radio" name="intensity" value="1" checked><span>Normal</span></label>
       <label><input type="radio" name="intensity" value="1.6"><span>Wild</span></label>
     </fieldset>
+
+    <fieldset id="quality" class="choices">
+      <legend>Quality</legend>
+      <label><input type="radio" name="quality" value="auto" checked><span>Auto</span></label>
+      <label><input type="radio" name="quality" value="low"><span>Low</span></label>
+      <label><input type="radio" name="quality" value="medium"><span>Medium</span></label>
+      <label><input type="radio" name="quality" value="high"><span>High</span></label>
+      <label><input type="radio" name="quality" value="custom"><span>Custom</span></label>
+    </fieldset>
+    <div id="custom" hidden>
+      <label for="sharp">Sharpness</label><input id="sharp" type="range" min="50" max="140" step="10"><output id="sharp-now" for="sharp"></output>
+      <label for="detail">Detail</label><input id="detail" type="range" min="20" max="100" step="10"><output id="detail-now" for="detail"></output>
+      <label for="rate">Headset frames a second</label><select id="rate"><option>72</option><option>90</option><option>120</option></select>
+    </div>
+    <p id="about-quality" class="small"></p>
+    <p id="report" class="small"></p>
   </div>
 
   <div id="enter">

@@ -1,7 +1,7 @@
 // Places to stand. Each build() returns { objects, backdrop }.
 // `backdrop` (sky, ground) is hidden when the theme plays in the viewer's own room.
 import paint from './paint.js';
-import { THREE, C, material, mesh, instanced, points, dome, disc, strips, rand, rnd4 } from './kit.js';
+import { THREE, C, material, mesh, instanced, points, dome, disc, strips, rand, rnd4, scatter } from './kit.js';
 
 /* ---------- Reef: jellyfish that breathe with one band each ---------- */
 function reef() {
@@ -81,7 +81,7 @@ vec4 shade(){
   return vec4(mix(c,${C('#053a5c')},1.-exp(-r*.06)),1.);
 }`));
 
-  const kelp = instanced(strips(1, 44), material(`
+  const kelp = scatter(instanced(strips(1, 44), material(`
 attribute vec4 aS; varying vec2 vT; varying float vR;
 void main(){
   float t=position.y; vec2 b=vec2(cos(aS.x),sin(aS.x))*aS.y; float k=around(b);
@@ -94,7 +94,7 @@ void main(){
 varying vec2 vT; varying float vR;
 vec4 shade(){ vec3 c=mix(${C('#04363f')},${C('#1fa07c')},vT.x)+${C('#d9ff8a')}*vT.y*vT.x*.65;
   return vec4(mix(c,${C('#0a5578')},1.-exp(-vR*.055)),1.); }`, { side: THREE.DoubleSide }), 170,
-  { aS: [4, (i) => [rand(Math.PI * 2), i < 40 ? rand(4, 7) : rand(8, 24), rand(2.5, 9), rand()]] });
+  { aS: [4, (i) => [rand(Math.PI * 2), i < 40 ? rand(4, 7) : rand(8, 24), rand(2.5, 9), rand()]] }));
 
   const plankton = points(2600, `
   float r=1.2+s.y*13.; float a=s.x*TAU+uFlow*.02;
@@ -320,7 +320,7 @@ vec4 shade(){ float r=length(vP.xz);
   c+=${C('#ffe27a')}*waves(r,7.,1.)*.22;
   return vec4(mix(c,${C('#cfe6cf')},1.-exp(-max(r-18.,0.)*.012)),1.); }`));
 
-  const grass = instanced(strips(1, 3), material(`${ground}
+  const grass = scatter(instanced(strips(1, 3), material(`${ground}
 attribute vec4 aS; varying vec3 vC;
 void main(){
   float t=position.y; vec2 b=vec2(cos(aS.x),sin(aS.x))*aS.y;
@@ -328,11 +328,11 @@ void main(){
   float h=(.16+aS.z*.32)*(1.+k*.7)*(.55+smoothstep(1.,5.,aS.y)*.8);
   vec2 lean=normalize(b)*(w*.6+k*.25)+vec2(sin(uTime*1.3+b.x*.6+aS.w*2.),cos(uTime*1.1+b.y*.6))*.16;
   vec3 p=vec3(b.x,land(b)+t*h,b.y); p.xz+=lean*t*t*h; 
-  float a=aS.w*TAU; p.xz+=vec2(cos(a),sin(a))*position.x*.016*(1.-t)*(1.+aS.y*.12);
+  float a=aS.w*TAU; p.xz+=vec2(cos(a),sin(a))*position.x*.016/sqrt(uDetail)*(1.-t)*(1.+aS.y*.12);
   vC=mix(${C('#2c7a38')},mix(${C('#9bd14f')},${C('#e6e36a')},aS.w*.6),t)+${C('#fff3a0')}*(k*.3+w*.25)*t;
   gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
 }`, 'varying vec3 vC; vec4 shade(){ return vec4(vC,1.); }', { side: THREE.DoubleSide }), 13000,
-  { aS: [4, () => [rand(Math.PI * 2), 1 + rand() ** .72 * 17, rand(), rand()]] });
+  { aS: [4, () => [rand(Math.PI * 2), 1 + rand() ** .72 * 17, rand(), rand()]] }));
 
   const N = 230, F = [], K = [];
   for (let i = 0; i < N; i++) {
@@ -429,7 +429,7 @@ varying vec3 vP; vec4 shade(){ float r=length(vP.xz); return vec4(${C('#120a3a')
 
 // ui: panel, ink, accent, text on accent. hues: hue shift for each of the four looks. guests: colours, and whether they glow. lyrics: letters, outline, the word being sung
 export const THEMES = [
-  { id: 'paint', name: 'Wet paint', blurb: 'A white void the song fills with stripes. Every beat throws a splat.', ui: ['#1230d8', '#ffffff', '#ffd21f', '#101a5c'], hues: [0, 0, 0, 0], guests: [['#ff2e1f', '#0a3cff', '#ffc400'], false], lyrics: ['#141414', '#ffffff', '#1230d8'], build: paint },
+  { id: 'paint', name: 'Wet paint', blurb: 'A white void the song fills with stripes. Every hard hit throws a splat.', ui: ['#1230d8', '#ffffff', '#ffd21f', '#101a5c'], hues: [0, 0, 0, 0], guests: [['#ff2e1f', '#0a3cff', '#ffc400'], false], lyrics: ['#141414', '#ffffff', '#1230d8'], build: paint },
   { id: 'reef', name: 'Reef', blurb: 'Jellyfish drift around you, each one pulsing to its own note.', ui: ['#06344f', '#e6fbf7', '#ff7fa6', '#2b0214'], hues: [0, .55, -.5, 1], guests: [['#ff7fa6', '#9ff5ff', '#fff1b8'], true], lyrics: ['#ffffff', '#032238', '#ffa3bf'], build: reef },
   { id: 'northlight', name: 'Northlight', blurb: 'The song rolls away from you through the snow, under an aurora.', ui: ['#0f1f45', '#e9f3ff', '#43eaa6', '#02231a'], hues: [0, .7, -.7, 1.5], guests: [['#43eaa6', '#9fd8ff', '#e2a6ff'], true], lyrics: ['#ffffff', '#07122e', '#5cf2b3'], build: northlight },
   { id: 'organ', name: 'Pipe organ', blurb: 'A round hall of brass pipes that rise with the music.', ui: ['#4a0f1c', '#ffeed2', '#f0b04a', '#2a0a05'], hues: [0, -.3, .14, -.6], guests: [['#ffd48a', '#ff8a3d', '#fff3d6'], true], lyrics: ['#fff3d6', '#2b0710', '#ffb84d'], build: organ },

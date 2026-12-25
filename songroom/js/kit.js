@@ -35,12 +35,13 @@ export const U = {
   uDrop: { value: 99 },  // seconds since the last drop
   uGuest: { value: new THREE.Vector4(0, 99, 0, 1) }, // kind, seconds since it came, random, strength
   uTurn: { value: 0 },   // hue shift of the whole scene, in radians
+  uDetail: { value: 1 }, // 0.2..1, set by quality.js
   uH: { value: 1000 },   // height of the drawing surface in pixels, for point sizes
 };
 
 const GLSL = /* glsl */`
 uniform vec4 uLooks,uGuest; uniform float uMood,uBuild,uRise,uDrop,uTurn;
-uniform vec2 uHit; uniform float uKick,uSnap;
+uniform vec2 uHit; uniform float uKick,uSnap,uDetail;
 uniform float uTime,uFlow,uBass,uMid,uTreble,uLevel,uHistF,uH;
 uniform float uBeats[4];
 uniform sampler2D uSpec,uHist;
@@ -117,6 +118,9 @@ export function instanced(base, mat, count, attrs, order = 0) {
   return mesh(g, mat, order);
 }
 
+// Marks scattered instances that quality.js may draw fewer of, last ones first
+export const scatter = (m) => { m.userData.thin = m.geometry.instanceCount; return m; };
+
 // body: GLSL that sets `p` (world position), `size` (metres) and `col` (rgb, brightness) from `s` (four random numbers)
 export function points(count, body, { add = true, decl = '', seed = rnd4 } = {}) {
   const g = new THREE.BufferGeometry();
@@ -132,6 +136,7 @@ void main(){
   ${body}
   vec4 mv=viewMatrix*vec4(p,1.);
   gl_Position=projectionMatrix*mv;
+  size*=pow(uDetail,-.3); // fewer points, so each one fills a little more
   float px=size*uH*.5*projectionMatrix[1][1]/max(.05,-mv.z);
   // below 1.5 px, dim instead of shrinking, so distant points do not shimmer
   gl_PointSize=clamp(px,1.5,uH*.06);
@@ -149,6 +154,7 @@ vec4 shade(){
 }`, { transparent: true, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending });
   const o = new THREE.Points(g, mat);
   o.frustumCulled = false;
+  o.userData.thin = count;
   o.renderOrder = 5;
   return o;
 }
