@@ -22,6 +22,7 @@
       <input id="file" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.opus,.flac" multiple hidden>
       <p id="error" role="alert" hidden></p>
       <div id="transport">
+        <canvas id="map" width="560" height="56" aria-hidden="true" hidden></canvas>
         <button id="play" type="button">Play</button>
         <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position in song">
         <output id="time">0:00</output>
@@ -32,6 +33,8 @@
       <legend>Theme</legend>
     </fieldset>
     <p id="blurb" aria-live="polite"></p>
+
+    <label id="follow-row"><input id="follow" type="checkbox" checked><span>Follow the song</span><small id="about" aria-live="polite"></small></label>
 
     <fieldset id="intensity">
       <legend>Movement</legend>

@@ -27,6 +27,7 @@ export class Panel {
       { id: 'exit', x: 936, y: 200, w: 216, h: 84, label: () => 'Leave VR', run: () => app.exit() },
       ...THEMES.map((t, i) => ({ id: t.id, theme: t, x: 48 + (i % 4) * 279, y: 320 + Math.floor(i / 4) * 138, w: 267, h: 122, label: () => t.name, run: () => app.setTheme(t.id) })),
       ...[['Calm', .5], ['Normal', 1], ['Wild', 1.6]].map(([l, v], i) => ({ id: l, x: 48 + i * 200, y: 616, w: 184, h: 76, label: () => l, on: () => p.intensity === v, run: () => app.setIntensity(v) })),
+      { id: 'follow', x: 768, y: 616, w: 384, h: 76, label: () => `Follow the song: ${app.conductor.follow ? 'on' : 'off'}`, on: () => app.conductor.follow, run: () => app.setFollow(!app.conductor.follow) },
     ];
   }
 
@@ -61,7 +62,7 @@ export class Panel {
     if (this.idle > 10) { this.hide(); return; }
     this.hover = new Set(hits.map((h) => h.button?.id).filter(Boolean)); // both hands can point
     const p = this.app.player;
-    const key = [...this.hover, p.index, p.queue.length, p.playing, p.error, p.intensity, this.app.theme.id, Math.floor(p.el.currentTime), p.el.duration].join();
+    const key = [...this.hover, p.index, p.queue.length, p.playing, p.error, p.intensity, this.app.conductor.follow, this.app.conductor.map?.bpm, this.app.theme.id, Math.floor(p.el.currentTime), p.el.duration].join();
     if (key !== this.drawn) { this.drawn = key; this.draw(); }
   }
 
@@ -93,6 +94,9 @@ export class Panel {
       if (b.id === 'seek') {
         g.globalAlpha = .25; g.fillStyle = ink; box(b.x, b.y + 20, b.w, 16, 8);
         g.globalAlpha = 1; g.fillStyle = accent; box(b.x, b.y + (hot ? 14 : 20), Math.max(16, b.w * p.progress), hot ? 28 : 16, 8);
+        // gaps in the bar show where the song changes
+        const map = app.conductor.follow && app.conductor.map;
+        if (map) { g.fillStyle = bg; for (const s of map.sections.slice(1)) g.fillRect(b.x + (s.start / map.duration) * b.w - 3, b.y + 8, 6, 40); }
         continue;
       }
       const active = b.solid || (b.theme ? b.theme === app.theme : b.on?.());

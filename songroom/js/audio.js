@@ -18,6 +18,7 @@ export class Player extends EventTarget {
     this.gain = .5;
     this.bandGain = new Float32Array(BANDS).fill(.4);
     this.bassAvg = 0; this.bassPrev = 0;
+    this.grid = false; // true while the conductor supplies the beats
     this.sinceBeat = 9; this.beatSlot = 0; this.histT = 0;
     for (const e of ['play', 'pause', 'loadedmetadata', 'seeked']) this.el.addEventListener(e, () => this.changed());
     this.el.addEventListener('ended', () => this.advance());
@@ -73,6 +74,7 @@ export class Player extends EventTarget {
       if (this.blob) URL.revokeObjectURL(this.blob);
       this.blob = track.file ? URL.createObjectURL(track.file) : null;
       this.el.src = this.blob || track.url;
+      this.dispatchEvent(new Event('load'));
     }
     try { await this.el.play(); } catch (e) {
       if (e.name === 'NotAllowedError') this.error = 'The browser blocked playback. Press Play.';
@@ -92,6 +94,15 @@ export class Player extends EventTarget {
   go(step) { this.play((this.index + step + this.queue.length) % this.queue.length); }
   seek(f) { if (this.el.duration) this.el.currentTime = clamp(f) * this.el.duration; }
   get progress() { return this.el.duration ? this.el.currentTime / this.el.duration : 0; }
+
+  // Never more than three a second, which keeps pulses under the flicker-risk rate.
+  hit() {
+    if (this.sinceBeat < .34) return false;
+    U.uBeats.value[this.beatSlot] = 0;
+    this.beatSlot = (this.beatSlot + 1) % 4;
+    this.sinceBeat = 0;
+    return true;
+  }
 
   update(dt) {
     const v = this.values, live = this.an && this.playing;
@@ -126,16 +137,14 @@ export class Player extends EventTarget {
     U.uBass.value = bass; U.uMid.value = mid; U.uTreble.value = treble;
     U.uLevel.value += (bass * .4 + mid * .35 + treble * .25 - U.uLevel.value) * (1 - Math.exp(-dt * 5));
 
-    // Beat: a jump in the low end. Never more than three a second, which keeps pulses under the flicker-risk rate.
+    // Beat: a jump in the low end
     this.sinceBeat += dt;
     const beats = U.uBeats.value;
     for (let i = 0; i < 4; i++) beats[i] = Math.min(99, beats[i] + dt);
     const low = live ? (this.bins[4] + this.bins[5] + this.bins[6] + this.bins[7] + this.bins[8] + this.bins[9]) / 1530 : 0;
     this.bassPrev += (low - this.bassPrev) * (1 - Math.exp(-dt * 14));
     this.bassAvg += (low - this.bassAvg) * (1 - Math.exp(-dt * 1.4));
-    if (low > .3 && low > this.bassAvg * 1.08 && low - this.bassPrev > .045 && this.sinceBeat > .34) {
-      beats[this.beatSlot] = 0; this.beatSlot = (this.beatSlot + 1) % 4; this.sinceBeat = 0;
-    }
+    if (!this.grid && low > .3 && low > this.bassAvg * 1.08 && low - this.bassPrev > .045) this.hit();
 
     U.uTime.value += dt;
     U.uFlow.value += dt * (.35 + U.uLevel.value * 2.4 * Math.min(1, this.intensity));

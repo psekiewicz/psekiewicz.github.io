@@ -8,9 +8,16 @@ function reef() {
   const centre = `
 attribute vec4 aS; attribute vec2 aB; // angle, radius, height, phase / band, size
 vec3 centre(){
-  float a=aS.x+uFlow*.035*(.6+aS.w);
-  float r=aS.y+sin(uTime*.13+aS.w*6.)*.7;
-  return vec3(cos(a)*r, aS.z+sin(uFlow*.45+aS.w*TAU)*.6, sin(a)*r);
+  float n=aB.x/.9*TAU,f=uFlow*.035*(.6+aS.w); // drifting, a carousel, a spiral staircase, or gathered overhead
+  float a=aS.x+f,b=n+uFlow*.05,c=n*2.2+uFlow*.045,d=n*3.+uFlow*.03;
+  float bob=sin(uFlow*.45+aS.w*TAU)*.5;
+  vec3 A=vec3(cos(a),0.,sin(a))*(aS.y+sin(uTime*.13+aS.w*6.)*.7); A.y=aS.z+bob;
+  float r1=3.+aB.y*2.6; vec3 B=vec3(cos(b)*r1,2.6+sin(n*3.+uFlow*.5)*1.1,sin(b)*r1);
+  float r2=2.8+aB.y*2.4; vec3 E=vec3(cos(c)*r2,1.4+aB.x*5.5+bob*.5,sin(c)*r2);
+  float r3=3.4+aB.y*2.6; vec3 D=vec3(cos(d)*r3,3.9+aB.y*.8+bob,sin(d)*r3);
+  vec3 p=A*uLooks.x+B*uLooks.y+E*uLooks.z+D*uLooks.w;
+  p.y+=uBuild*1.3; p.xz+=normalize(p.xz)*exp(-uDrop*1.3)*smoothstep(0.,.25,uDrop)*2.5;
+  return p;
 }
 float squeeze(){ return sin(uFlow*1.6+aS.w*TAU)*.12-spec(aB.x)*.34; }
 `;
@@ -79,7 +86,7 @@ attribute vec4 aS; varying vec2 vT; varying float vR;
 void main(){
   float t=position.y; vec2 b=vec2(cos(aS.x),sin(aS.x))*aS.y; float k=around(b);
   vec3 p=vec3(b.x,t*aS.z-.6,b.y);
-  float sway=(.25+hist(k,t*.3)*.9)*t*t*1.4;
+  float sway=(.2+uMood*.2+uBuild*.4+hist(k,t*.3)*.9)*t*t*1.4;
   p.x+=sin(uTime*.8+t*3.+aS.w*TAU)*sway; p.z+=cos(uTime*.65+t*2.6+aS.w*9.)*sway;
   p.xz+=vec2(-sin(aS.x),cos(aS.x))*position.x*.13*sin(t*3.+.2)*(1.+.3*sin(t*38.));
   vT=vec2(t,hist(k,t*.3)); vR=aS.y; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
@@ -111,10 +118,12 @@ function northlight() {
   const land = mesh(disc(.01, 120, 130, 180, 1.9), material(`
 varying vec3 vP; varying float vE;
 void main(){
-  vec3 p=position; float r=length(p.xz); float b=around(p.xz);
+  vec3 p=position; float r=length(p.xz),an=atan(p.x,-p.z);
+  // the sound runs out as mirrored valleys, six spokes, whole rings, or a spiral
+  float b=looks(abs(an)/3.14159,.5-.5*cos(an*6.),clamp(r/40.,0.,1.),.5-.5*cos(an*2.+r*.2-uTime*.25));
   float e=hist(b,(r-2.)/42.)*smoothstep(2.2,7.,r)*(1.-smoothstep(34.,48.,r));
   float hills=smoothstep(62.,112.,r)*(pow(noise(vec3(p.xz*.045,3.)),1.5)*34.+noise(vec3(p.xz*.13,8.))*5.);
-  p.y=e*(.45+r*.075)+hills+(noise(vec3(p.xz*.5,2.))-.5)*.35*smoothstep(1.5,5.,r)-.02;
+  p.y=e*(.45+r*.075)*(.6+uMood*.7)+waves(r,15.,2.2)*min(r*.05,1.)*.5+hills+(noise(vec3(p.xz*.5,2.))-.5)*.35*smoothstep(1.5,5.,r)-.02;
   vP=p; vE=e; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
 }`, `
 varying vec3 vP; varying float vE;
@@ -135,7 +144,8 @@ void main(){
   float a=aS.x+u*aS.y; float r=aS.z+sin(a*3.+uFlow*.13+aS.w*9.)*9.+sin(a*7.-uFlow*.2)*3.;
   float b=abs(u*2.-1.); float k=hist(b*.85,v*.25);
   float ray=noise(vec3(u*95.,uFlow*.6,aS.w*50.))*.65+noise(vec3(u*28.,uFlow*.35,aS.w*20.))*.55;
-  float y=11.+aS.w*9.+sin(a*4.+uFlow*.21)*3.+v*(9.+hist(b*.85,.04)*28.+ray*6.);
+  float y=11.+aS.w*9.+sin(a*4.+uFlow*.21)*3.+v*(9.+hist(b*.85,.04)*28.+ray*6.)*(.65+uMood*.6);
+  y+=looks(0.,sin(u*TAU*3.+uFlow*.4)*4.,u*16.-6.,-3.);
   vec3 p=vec3(cos(a)*r,y,sin(a)*r);
   vec3 c=mix(${C('#2dffa3')},${C('#3fb7ff')},smoothstep(.1,.55,v)); c=mix(c,${C('#d04dff')},smoothstep(.45,1.,v));
   float fade=smoothstep(0.,.07,v)*pow(1.-v,1.5)*smoothstep(0.,.12,u)*smoothstep(1.,.88,u);
@@ -149,7 +159,7 @@ void main(){
   size=.35+s.w*s.w*.9; col=vec4(mix(${C('#bcd8ff')},${C('#fff2d6')},s.z),.35+.6*spec(.45+s.z*.5)+.2*sin(uTime+s.w*50.));`);
   const snow = points(1500, `
   p=vec3((s.x-.5)*18.,mod(s.y*7.-uTime*(.18+s.w*.2),7.),(s.z-.5)*18.);
-  p.x+=sin(uTime*.5+s.w*30.)*.3; size=.014+s.w*.012; col=vec4(${C('#eaf6ff')},.45+uTreble*.5);`);
+  p.x+=sin(uTime*.5+s.w*30.)*.3; { float q=uRise*.5,c=cos(q),z=sin(q); p.xz=mat2(c,z,-z,c)*p.xz; } size=.014+s.w*.012; col=vec4(${C('#eaf6ff')},.45+uTreble*.5);`);
   return { objects: [curtains, snow], backdrop: [night, stars, land] };
 }
 
@@ -158,8 +168,12 @@ function organ() {
   const vs = `
 attribute vec4 aS; uniform float uFlip; varying vec3 vN,vP; varying float vE,vH;
 void main(){
-  float b=around(vec2(cos(aS.x),sin(aS.x))); float k=spec(b*.96);
-  float h=aS.w*(1.+.12*cos(b*3.14159))+k*(1.6+aS.w*.42);
+  // how notes are dealt out over the pipes: mirrored, four choirs, rippling outwards by ring, or turning slowly
+  float b=around(vec2(cos(aS.x),sin(aS.x)));
+  float k=looks(spec(b*.96),spec(abs(fract(aS.x/TAU*4.)*2.-1.)),hist(abs(fract(aS.x/TAU*2.)*2.-1.),(aS.y-4.)/9.),spec(abs(fract(aS.x/TAU*3.+uFlow*.025)*2.-1.)));
+  float shape=looks(1.+.12*cos(b*3.14159),1.+.38*cos(aS.x*8.),.8,1.+.32*sin(aS.x*3.+uFlow*.16));
+  float h=aS.w*shape*(.62+uMood*.5)+k*(1.6+aS.w*.42)*(.7+uMood*.4)+waves(aS.y,6.,1.2)*.25;
+  h*=1.-uBuild*.3;
   vec3 p=position; p.xz*=aS.z; p.y*=h; p.xz+=vec2(cos(aS.x),sin(aS.x))*aS.y;
   vN=normal; vP=p; vE=k; vH=h; p.y*=uFlip;
   gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
@@ -232,14 +246,22 @@ function galaxy() {
   float g=(s.z-.5)*2.;
   p=vec3(cos(a)*r,.75+g*g*g*(.35+r*.07)+e*(.35+r*.075)*(.4+s.w),sin(a)*r);
   float w=waves(r,11.,1.1); p.y+=w*.7-p.z*.24; // tilted, so the spiral shows
-  size=.014+s.w*s.w*.03+r*.0042;
+  // other shapes the same stars can take: a hollow globe, two spirals seen face on, eight strands rushing by
+  float z1=s.z*2.-1.,an=s.y*TAU+uFlow*.05,R1=(4.+q*15.)*(1.+w*.12)+e*2.5;
+  vec3 B=vec3(cos(an)*sqrt(1.-z1*z1),z1,sin(an)*sqrt(1.-z1*z1))*R1+vec3(0.,1.6,0.);
+  float side=s.w>.4?-1.:1.; vec3 E=vec3(cos(a)*r*.36,3.4+sin(a)*r*.36,side*(13.+g*g*g*1.4-e*3.-w*2.));
+  float zz=(fract(s.x+uFlow*.008)-.5)*90.,aa=floor(s.y*8.)*TAU/8.+zz*.09+uFlow*.08+(fract(s.y*8.)-.5)*.35,r3=4.2+e*2.2+abs(zz)*.05;
+  vec3 D=vec3(cos(aa)*r3,1.7+sin(aa)*r3,zz);
+  float near=1.+uLooks.y*1.1+uLooks.z*.5+uLooks.w*1.3;
+  p=p*uLooks.x+B*uLooks.y+E*uLooks.z+D*uLooks.w; p=mix(p,vec3(0.,1.6,0.)+(p-vec3(0.,1.6,0.))*.62,uBuild);
+  size=(.014+s.w*s.w*.03+r*.0042)*near;
   vec3 c=mix(${C('#ffe2ad')},${C('#ff6d9e')},smoothstep(0.,.3,q)); c=mix(c,${C('#5e7dff')},smoothstep(.22,.75,q));
   col=vec4(mix(c,vec3(1.),w*.35),.35+e*.6+w*.4);`);
 
   const orbit = `
 attribute vec4 aS; attribute vec4 aB; // orbit radius, height, phase, size / band, hue, tilt, speed
 vec3 centre(){ float a=aS.z+uFlow*aB.w; return vec3(cos(a)*aS.x,aS.y+sin(a*2.)*.3,sin(a)*aS.x); }
-float swell(){ return aS.w*(1.+spec(aB.x)*.4); }
+float swell(){ return aS.w*(1.+spec(aB.x)*.4)*(.75+uMood*.4); }
 `;
   const P = [[3.3, 2.1, .4, .26], [4.6, 1.5, 2.6, .42], [6.2, 3.1, 4.3, .7], [8, 2.2, 5.6, .6], [10.5, 4.6, 1.5, 1.35], [14, 3.4, 3.3, 1.7], [19, 8, 5.1, 3]];
   const Q = [[.8, .1, .3, .1], [.62, .75, -.3, .075], [.45, .35, .4, .055], [.33, .95, .2, .045], [.2, .55, -.35, .034], [.1, .2, .3, .026], [.02, .8, .25, .018]];
@@ -263,7 +285,7 @@ void main(){ vR=length(position.xz); float c=cos(aB.z),s=sin(aB.z); vec3 p=posit
   vB=vec2(aB.y,aB.x); gl_Position=projectionMatrix*viewMatrix*vec4(centre()+p*swell(),1.); }`, `${hue}
 varying float vR; varying vec2 vB;
 vec4 shade(){ float t=(vR-1.35)/.95; float k=spec(t); 
-  return vec4(hue(fract(vB.x+.2))+k*.3,(.2+k)*(.45+.55*noise(vec3(vR*26.,vB.x*9.,0.)))*smoothstep(0.,.05,t)*smoothstep(1.,.9,t)); }`,
+  return vec4(hue(fract(vB.x+.22))+k*.3,(.2+k)*(.45+.55*noise(vec3(vR*26.,vB.x*9.,0.)))*smoothstep(0.,.05,t)*smoothstep(1.,.9,t)); }`,
   { transparent: true, depthWrite: false, side: THREE.DoubleSide }), 3, attrs([2, 4, 6]), 4);
   return { objects: [disk, planets, halos], backdrop: [nebula] };
 }
@@ -273,6 +295,11 @@ function meadow() {
   const ground = `float land(vec2 p){ float r=length(p); return smoothstep(4.,45.,r)*(noise(vec3(p*.045,5.))*13.-3.5); }`;
   const sky = dome(`float h=max(d.y,0.);
   c=mix(${C('#ffe9c2')},${C('#7fd0f2')},smoothstep(0.,.32,h)); c=mix(c,${C('#2f8fdc')},smoothstep(.25,1.,h));
+  // each part of the song has its own time of day
+  vec3 gold=mix(${C('#ffb56b')},${C('#f2729a')},smoothstep(0.,.35,h)); gold=mix(gold,${C('#5b4bb5')},smoothstep(.25,.95,h));
+  vec3 mint=mix(${C('#fff7d6')},${C('#8fe3c8')},smoothstep(0.,.4,h)); mint=mix(mint,${C('#2aa7a0')},smoothstep(.3,1.,h));
+  vec3 dusk=mix(${C('#ffd0dc')},${C('#b79af0')},smoothstep(0.,.35,h)); dusk=mix(dusk,${C('#4a57c9')},smoothstep(.25,1.,h));
+  c=c*uLooks.x+gold*uLooks.y+mint*uLooks.z+dusk*uLooks.w;
   float s=dot(d,normalize(vec3(-.25,.34,-1.))); c+=${C('#ffd27a')}*pow(max(s,0.),9.)*(.3+uLevel*.3);
   c=mix(c,vec3(1.),smoothstep(.5,.72,fbm(vec3(d.xz/(h+.22)*1.1+uTime*.012,2.)))*smoothstep(.03,.25,h)*.85);`, 140, 90);
 
@@ -331,7 +358,7 @@ varying float vT; vec4 shade(){ return vec4(mix(${C('#256b34')},${C('#6fb548')},
 varying vec4 vT;
 void main(){
   float t=position.y,i=position.z,layer=mod(i,2.); float k=spec(band());
-  float open=.28+k*1.25+layer*.22; float a=i/14.*TAU+aS.w*6.;
+  float open=(.16+uMood*.3+k*1.25+layer*.22)*(1.-uBuild*.6)+exp(-uDrop*1.2)*.6; float a=i/14.*TAU+aS.w*6.;
   float bend=open*(.55+t*.65); // petals curl outwards along their length
   vec3 out_=vec3(cos(a),0.,sin(a)),side=vec3(-sin(a),0.,cos(a));
   float w=sin(pow(t,.75)*3.0)*.36+.03; float len=layer<.5?1.:.8;
@@ -347,7 +374,7 @@ varying vec3 vN; void main(){ vN=position; gl_Position=projectionMatrix*viewMatr
 varying vec3 vN; vec4 shade(){ return vec4(mix(${C('#5a2a10')},${C('#ffcf3a')},vN.y*.5+.5),1.); }`), N, fa);
   const drift = points(700, `
   float r=1.3+s.y*11.; float a=s.x*TAU+uFlow*.06*(.4+s.w);
-  p=vec3(cos(a)*r,.3+mod(s.z*6.+uFlow*.16*(.4+s.w),6.),sin(a)*r); p.y+=sin(uTime+s.w*30.)*.12;
+  p=vec3(cos(a)*r,.3+mod(s.z*6.+uFlow*.16*(.4+s.w),6.),sin(a)*r); p.y+=sin(uTime+s.w*30.)*.12; { float q=uRise*.8*(1.3-s.y),c=cos(q),z=sin(q); p.xz=mat2(c,z,-z,c)*p.xz*(1.-uBuild*.4); } p.y+=exp(-uDrop)*smoothstep(0.,.3,uDrop)*3.*s.w;
   size=.022+s.w*.022+spec(s.w)*.02; col=vec4(s.w<.5?${C('#ffffff')}:${C('#ffd34d')},.9);`, { add: false });
   return { objects: [field, grass, stems, petals, hearts, drift].slice(1), backdrop: [sky, sun, field] };
 }
@@ -363,7 +390,9 @@ void main(){
   float z=mod(aS.y*${GAP}+uTime*3.4,${L.toFixed(2)})-${(L - 14).toFixed(2)};
   float a=aS.x/${SEG}.*TAU; float b=abs(fract(aS.x/${SEG}.+.25)*2.-1.);
   float far=clamp(-z/70.,0.,1.); float e=hist(b*.9,far*.9);
-  float r=4.6+sin(z*.09+uTime*.1)*.35-e*1.9;
+  // the tunnel's outline: round, square, five-pointed, three-lobed
+  float r=looks(4.6,4.1*min(1./max(abs(cos(a)),abs(sin(a))),1.32),4.9+.8*cos(a*5.-1.57),4.8+.9*cos(a*3.+1.57));
+  r+=sin(z*.09+uTime*.1)*.35-e*1.9*(.65+uMood*.45)-uBuild*.7+waves(-z,26.,3.)*.35;
   vec3 p=position*vec3(.12+e*1.7,.56,${(GAP * .82).toFixed(2)});
   p.x+=r+e*.8; float c=cos(a),s=sin(a);
   p.xy=mat2(c,s,-s,c)*p.xy; vN=vec3(mat2(c,s,-s,c)*normal.xy,normal.z);
@@ -398,13 +427,13 @@ varying vec3 vP; vec4 shade(){ float r=length(vP.xz); return vec4(${C('#120a3a')
   return { objects: [tiles, gates, sparks, deck], backdrop: [dark] };
 }
 
-// ui: panel, ink, accent, text on accent
+// ui: panel, ink, accent, text on accent. hues: hue shift for each of the four looks. guests: colours, and whether they glow
 export const THEMES = [
-  { id: 'paint', name: 'Wet paint', blurb: 'A white void the song fills with stripes. Every beat throws a splat.', ui: ['#1230d8', '#ffffff', '#ffd21f', '#101a5c'], build: paint },
-  { id: 'reef', name: 'Reef', blurb: 'Jellyfish drift around you, each one pulsing to its own note.', ui: ['#06344f', '#e6fbf7', '#ff7fa6', '#2b0214'], build: reef },
-  { id: 'northlight', name: 'Northlight', blurb: 'The song rolls away from you through the snow, under an aurora.', ui: ['#0f1f45', '#e9f3ff', '#43eaa6', '#02231a'], build: northlight },
-  { id: 'organ', name: 'Pipe organ', blurb: 'A round hall of brass pipes that rise with the music.', ui: ['#4a0f1c', '#ffeed2', '#f0b04a', '#2a0a05'], build: organ },
-  { id: 'galaxy', name: 'Galaxy', blurb: 'A disc of stars turns around your waist. Beats ripple through it.', ui: ['#2a1450', '#f4eaff', '#ff8f7a', '#2a0713'], build: galaxy },
-  { id: 'meadow', name: 'Meadow', blurb: 'Broad daylight. Flowers open and close with the notes.', ui: ['#fff0c4', '#173a22', '#d8321f', '#ffffff'], build: meadow },
-  { id: 'slipstream', name: 'Slipstream', blurb: 'A tunnel that flies past you. Skip it if VR motion makes you queasy.', ui: ['#1c0f66', '#fdeeff', '#ff7a2f', '#260600'], build: slipstream },
+  { id: 'paint', name: 'Wet paint', blurb: 'A white void the song fills with stripes. Every beat throws a splat.', ui: ['#1230d8', '#ffffff', '#ffd21f', '#101a5c'], hues: [0, 0, 0, 0], guests: [['#ff2e1f', '#0a3cff', '#ffc400'], false], build: paint },
+  { id: 'reef', name: 'Reef', blurb: 'Jellyfish drift around you, each one pulsing to its own note.', ui: ['#06344f', '#e6fbf7', '#ff7fa6', '#2b0214'], hues: [0, .55, -.5, 1], guests: [['#ff7fa6', '#9ff5ff', '#fff1b8'], true], build: reef },
+  { id: 'northlight', name: 'Northlight', blurb: 'The song rolls away from you through the snow, under an aurora.', ui: ['#0f1f45', '#e9f3ff', '#43eaa6', '#02231a'], hues: [0, .7, -.7, 1.5], guests: [['#43eaa6', '#9fd8ff', '#e2a6ff'], true], build: northlight },
+  { id: 'organ', name: 'Pipe organ', blurb: 'A round hall of brass pipes that rise with the music.', ui: ['#4a0f1c', '#ffeed2', '#f0b04a', '#2a0a05'], hues: [0, -.3, .14, -.6], guests: [['#ffd48a', '#ff8a3d', '#fff3d6'], true], build: organ },
+  { id: 'galaxy', name: 'Galaxy', blurb: 'A disc of stars turns around your waist. Beats ripple through it.', ui: ['#2a1450', '#f4eaff', '#ff8f7a', '#2a0713'], hues: [0, .8, -.8, 1.7], guests: [['#ffe2ad', '#ff8f7a', '#9db4ff'], true], build: galaxy },
+  { id: 'meadow', name: 'Meadow', blurb: 'Broad daylight. Flowers open and close with the notes.', ui: ['#fff0c4', '#173a22', '#d8321f', '#ffffff'], hues: [0, -.1, .1, .08], guests: [['#ffffff', '#ff5fa0', '#ffc928'], false], build: meadow },
+  { id: 'slipstream', name: 'Slipstream', blurb: 'A tunnel that flies past you. Skip it if VR motion makes you queasy.', ui: ['#1c0f66', '#fdeeff', '#ff7a2f', '#260600'], hues: [0, .8, -.9, -1.7], guests: [['#fff0a8', '#ff7a2f', '#ff8ad8'], true], build: slipstream },
 ];

@@ -26,16 +26,23 @@ fieldset { border: 0; padding: 0; min-width: 0; }
 #import { width: 100%; background: none; border: 2px solid var(--ink); border-radius: 8px; font-weight: 650; }
 #import:hover { background: var(--ink); color: var(--panel); }
 #error { margin-top: 10px; padding-left: 12px; border-left: 4px solid var(--accent); }
-#transport { display: grid; grid-template-columns: 76px 1fr auto; gap: 14px; align-items: center; margin: 2px 0 8px; }
+#transport { display: grid; grid-template-columns: 76px 1fr auto; gap: 0 14px; align-items: center; margin: 10px 0 8px; }
 #play { background: none; text-align: left; font-weight: 750; padding: 0; }
 #play:hover { text-decoration: underline; text-underline-offset: 4px; }
 #seek { width: 100%; height: 32px; accent-color: var(--accent); cursor: pointer; }
 #time { font-variant-numeric: tabular-nums; min-width: 4ch; text-align: right; }
 
+#map { grid-area: 1 / 2; width: 100%; height: 26px; }
+#map:not([hidden]) ~ * { grid-row: 2; }
+#follow-row { display: grid; grid-template-columns: auto 1fr; gap: 0 12px; align-items: center; cursor: pointer; margin-bottom: 8px; min-height: 44px; }
+#follow { width: 22px; height: 22px; accent-color: var(--accent); }
+#follow-row span { font-weight: 650; }
+#follow-row small { grid-column: 2; font-size: 15px; line-height: 1.25; }
+
 /* The chosen name is set wide, and its width follows the bass. */
 #themes label { display: block; cursor: pointer; overflow: hidden; }
 #themes input, #intensity input { position: absolute; opacity: 0; pointer-events: none; }
-#themes span { display: block; padding: 4px 0; font-size: 30px; line-height: 1.1; font-weight: 420; font-stretch: 62%; white-space: nowrap; transition: font-weight .25s; }
+#themes span { display: block; padding: 4px 0; font-size: 27px; line-height: 1.1; font-weight: 420; font-stretch: 62%; white-space: nowrap; transition: font-weight .25s; }
 #themes label:hover span { font-weight: 700; }
 #themes input:checked + span { font-weight: 850; font-stretch: var(--stretch); color: var(--accent); }
 #themes input:focus-visible + span { outline: 3px solid var(--ink); outline-offset: -3px; }
