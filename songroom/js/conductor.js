@@ -9,6 +9,7 @@ export class Conductor {
   constructor(player) {
     this.player = player;
     this.follow = true;
+    this.number = 0;
     this.maps = new WeakMap(); // track → map, 'busy' or null (could not be read)
     this.reset();
   }
@@ -50,6 +51,7 @@ export class Conductor {
     U.uSnap.value = Math.max(U.uSnap.value, k * Math.min(1, .25 + (1 - low) * 1.3));
     // a soft hit does not cut a hard one short
     if (k > U.uHit.value.y * Math.exp(-U.uHit.value.x * 7) * .8) U.uHit.value.set(0, k);
+    if (k > .3) { this.number = (this.number + 1) % 997; U.uStrikes.value[this.number % 4].set(0, Math.min(1.2, k), low, this.number); }
     cue.hit = Math.max(cue.hit, power);
   }
 
@@ -60,6 +62,7 @@ export class Conductor {
     U.uDrop.value = Math.min(99, U.uDrop.value + dt);
     U.uGuest.value.y = Math.min(99, U.uGuest.value.y + dt);
     U.uHit.value.x = Math.min(99, U.uHit.value.x + dt);
+    for (const s of U.uStrikes.value) s.x = Math.min(99, s.x + dt);
     U.uKick.value *= Math.exp(-dt * 7); U.uSnap.value *= Math.exp(-dt * 9);
 
     const map = this.follow ? this.map : null;

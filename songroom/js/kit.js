@@ -24,6 +24,7 @@ export const U = {
   uKick: { value: 0 },   // jumps to 1 on a low hit and falls back within a fifth of a second
   uSnap: { value: 0 },   // the same for bright hits: snares, claps, cymbals
   uHit: { value: new THREE.Vector2(99, 0) }, // seconds since the last hit, and how hard it was
+  uStrikes: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(99, 0, 0, 0)) }, // the last four clear hits: seconds since, how hard, how low, its number
   uSpec: { value: tex(BANDS, 1) },
   uHist: { value: tex(BANDS, HISTORY) }, // row 0 is now, later rows are older
   uHistF: { value: 0 },
@@ -43,7 +44,7 @@ const GLSL = /* glsl */`
 uniform vec4 uLooks,uGuest; uniform float uMood,uBuild,uRise,uDrop,uTurn;
 uniform vec2 uHit; uniform float uKick,uSnap,uDetail;
 uniform float uTime,uFlow,uBass,uMid,uTreble,uLevel,uHistF,uH;
-uniform float uBeats[4];
+uniform float uBeats[4]; uniform vec4 uStrikes[4];
 uniform sampler2D uSpec,uHist;
 #define TAU 6.2831853
 float spec(float x){ return texture2D(uSpec, vec2(clamp(x,.008,.992),.5)).r; }
@@ -55,6 +56,17 @@ float noise(vec3 p){
   return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
              mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);
 }
+// Every hit picks other things to move. id: which thing, share: how many react (0..1), fade: how fast it dies away
+float struck(float id,float share,float fade){ float s=0.;
+  for(int i=0;i<4;i++){ vec4 k=uStrikes[i]; s=max(s,step(hash(vec3(id*1.37+.5,k.w*2.13+.7,3.1)),share)*k.y*exp(-k.x*fade)); } return s; }
+// A front that races outwards from every hit. d: distance, v: speed in m/s, w: width in m
+float shock(float d,float v,float w){ float s=0.;
+  for(int i=0;i<4;i++){ vec4 k=uStrikes[i]; float x=(d-k.x*v)/w; s+=exp(-x*x)*k.y*exp(-k.x*2.2); } return s; }
+mat2 rot(float a){ float c=cos(a),s=sin(a); return mat2(c,s,-s,c); }
+// Light from above and a clear highlight: cheap, and enough to make things look solid
+vec3 shine(vec3 n,vec3 v,vec3 c,vec3 sky,vec3 low,float gloss){
+  float f=pow(1.-max(dot(n,v),0.),3.); vec3 r=reflect(-v,n);
+  return c*mix(low,sky,n.y*.5+.5)+sky*(f*.35+pow(max(dot(r,vec3(.35,.86,-.37)),0.),gloss)*.7); }
 // Shakes like a plucked string after every hit. x: where along the string
 float pluck(float x){ return sin(x-uHit.x*30.)*uHit.y*exp(-uHit.x*11.); }
 float fbm(vec3 p){ return noise(p)*.5+noise(p*2.1)*.27+noise(p*4.3)*.15+noise(p*8.7)*.08; }
