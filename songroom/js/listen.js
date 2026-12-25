@@ -40,11 +40,11 @@ function cosine(a, b) {
   return ab / (Math.sqrt(aa * bb) || 1);
 }
 
-// Per frame: log energy in 20 bands, 12 pitch classes, loudness, onset strength (all and low end only)
+// Per frame: log energy in 20 bands, 12 pitch classes, loudness, onset strength (all, low end, top end)
 function frames(x, rate) {
   const count = Math.max(0, Math.floor((x.length - N) / HOP) + 1);
   const bands = new Float32Array(count * B), chroma = new Float32Array(count * 12);
-  const loud = new Float32Array(count), onset = new Float32Array(count), low = new Float32Array(count);
+  const loud = new Float32Array(count), onset = new Float32Array(count), low = new Float32Array(count), high = new Float32Array(count);
   const hz = rate / N, bandOf = new Int8Array(N / 2).fill(-1), pitch = new Int8Array(N / 2).fill(-1), width = new Float32Array(B);
   for (let k = 1; k < N / 2; k++) {
     const f = k * hz, b = Math.floor((Math.log(f / 40) / Math.log(10000 / 40)) * B);
@@ -65,10 +65,10 @@ function frames(x, rate) {
     }
     for (let b = 0; b < B; b++) {
       bands[o + b] = Math.log1p(bands[o + b] / Math.max(1, width[b]) * 20);
-      if (t) { const d = Math.max(0, bands[o + b] - bands[o - B + b]); onset[t] += d; if (b < 5) low[t] += d; }
+      if (t) { const d = Math.max(0, bands[o + b] - bands[o - B + b]); onset[t] += d; if (b < 5) low[t] += d; if (b > 10) high[t] += d; }
     }
   }
-  return { count, bands, chroma, loud, onset, low };
+  return { count, bands, chroma, loud, onset, low, high };
 }
 
 // Remove the slow trend, keep the peaks
@@ -88,6 +88,7 @@ function beatPeriod(o, fps) {
   const max = Math.ceil(fps * 4), ac = new Float32Array(max + 2);
   for (let l = 1; l <= max; l++) { let s = 0; for (let i = l; i < o.length; i++) s += o[i] * o[i - l]; ac[l] = s / (o.length - l); }
   const at = (l) => { const i = Math.floor(l), f = l - i; return i + 1 > max ? 0 : ac[i] * (1 - f) + ac[i + 1] * f; };
+  const near = (l) => Math.max(at(l - 1), at(l), at(l + 1));
   let best = 0, period = fps / 2;
   for (let bpm = 60; bpm <= 190; bpm += .5) {
     const p = (60 * fps) / bpm;
@@ -95,7 +96,39 @@ function beatPeriod(o, fps) {
     const s = (at(p) + .6 * at(2 * p) + .4 * at(4 * p)) * Math.exp(-.5 * (Math.log2(bpm / 118) / .75) ** 2);
     if (s > best) { best = s; period = p; }
   }
+  // Cross-rhythms (three against two) can win at 2/3 or 3/2 of the real tempo. They fall apart over
+  // several beats, while the real one keeps repeating at 2, 4, 8 and 16 times its length.
+  const long = (p) => near(p) + near(2 * p) + near(4 * p) + near(8 * p) + near(16 * p);
+  const own = long(period), first = period;
+  let lead = 1.06;
+  for (const r of [2 / 3, 3 / 2]) {
+    const bpm = (60 * fps) / (first * r), k = long(first * r) / (own || 1);
+    if (bpm >= 70 && bpm <= 190 && k > lead) { lead = k; period = first * r; }
+  }
   return period;
+}
+
+// Every clear hit in the music, on the beat or not: when, how hard (0..1), and how much of it is low end (0..1)
+function findHits(onset, low, high, time) {
+  const peaks = [];
+  for (let t = 2; t < onset.length - 2; t++) {
+    const v = onset[t];
+    if (v < .55 || v < onset[t - 1] || v <= onset[t + 1] || v < onset[t - 2] || v < onset[t + 2]) continue;
+    const a = onset[t - 1], c = onset[t + 1], shift = (a - c) / (2 * (a - 2 * v + c) || 1); // between two frames
+    const l = Math.max(low[t - 1], low[t], low[t + 1]), h = Math.max(high[t - 1], high[t], high[t + 1]);
+    peaks.push({ at: time(t + Math.max(-.5, Math.min(.5, shift))), v, low: l / (l + h + 1e-6) });
+  }
+  // Hard and soft are relative to the ten seconds around them, so quiet parts get their hits too
+  const out = [];
+  let from = 0, to = 0;
+  for (const p of peaks) {
+    while (peaks[from].at < p.at - 5) from++;
+    while (to < peaks.length && peaks[to].at < p.at + 5) to++;
+    const top = quantile(peaks.slice(from, to).map((q) => q.v), .85);
+    const power = clamp(p.v / (top * .7 + 1.1 * .3 || 1));
+    if (power > .3) out.push({ ...p, power });
+  }
+  return out;
 }
 
 // Dynamic programming: the chain of moments that sits on strong onsets while keeping steady time
@@ -125,7 +158,8 @@ export function analyse(x, rate) {
   for (let i = 0; i < x.length; i++) x[i] /= peak;
 
   const fps = rate / HOP, F = frames(x, rate);
-  const onset = sharpen(F.onset, Math.round(fps * .5)), low = sharpen(F.low, Math.round(fps * .5));
+  const half = Math.round(fps * .5);
+  const onset = sharpen(F.onset, half), low = sharpen(F.low, half), high = sharpen(F.high, half);
   const period = beatPeriod(onset, fps);
   const at = trackBeats(onset, period), n = at.length - 1;
   if (n < 16) return null;
@@ -217,7 +251,7 @@ export function analyse(x, rate) {
 
   // Sections that sound alike share a label, so a chorus looks like itself when it returns
   const time = (f) => (f * HOP + N * .62) / rate;
-  const T = at.map(time), groups = [];
+  const T = at.map(time), groups = [], hits = findHits(onset, low, high, time);
   const sections = starts.map((from, i) => {
     const to = starts[i + 1] ?? bars, f = new Float32Array(B + 13);
     for (let b = from; b < to; b++) for (let k = 0; k < f.length; k++) f[k] += feature[b][k] / (to - from);
@@ -233,7 +267,9 @@ export function analyse(x, rate) {
     if (!i) return;
     const before = mean(energy, Math.max(0, s.from - 4), s.from), after = mean(energy, s.from, Math.min(bars, s.from + 4));
     const rise = after - before;
-    if ((rise > .28 && after > .6) || (rise > .2 && after > .78)) {
+    const wide = mean(energy, s.from, Math.min(bars, s.from + 8)) - mean(energy, Math.max(0, s.from - 8), s.from);
+    // either a clear step up, or the song entering one of its loudest parts
+    if ((rise > .28 && after > .6) || (rise > .2 && after > .78) || (s.energy > .8 && s.to - s.from >= 8 && Math.max(rise, wide) > .12)) {
       s.drop = true;
       const lead = Math.min(8, Math.max(2, s.from - sections[i - 1].from));
       s.build = T[phase + (s.from - lead) * meter];
@@ -244,7 +280,7 @@ export function analyse(x, rate) {
   const gaps = []; for (let i = 1; i < T.length; i++) gaps.push(T[i] - T[i - 1]);
   const mid = gaps.slice(Math.floor(gaps.length * .1), Math.ceil(gaps.length * .9));
   const s90 = quantile(strength, .9) || 1;
-  return { bpm: 60 / mean(mid), meter, phase, beats: Float32Array.from(T), strength: strength.map((s) => clamp(s / s90)), energy, sections, drops: sections.filter((s) => s.drop).length };
+  return { hits: { at: Float32Array.from(hits, (h) => h.at), power: Float32Array.from(hits, (h) => h.power), low: Float32Array.from(hits, (h) => h.low) }, bpm: 60 / mean(mid), meter, phase, beats: Float32Array.from(T), strength: strength.map((s) => clamp(s / s90)), energy, sections, drops: sections.filter((s) => s.drop).length };
 }
 
 if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {

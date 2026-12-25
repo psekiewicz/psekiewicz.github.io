@@ -33,6 +33,8 @@ export class Player extends EventTarget {
 
   changed() { this.dispatchEvent(new Event('change')); }
   get track() { return this.queue[this.index]; }
+  // Seconds between the browser playing a sound and you hearing it
+  get latency() { const l = this.ctx?.outputLatency; return l > 0 && l < .6 ? l : 0; }
   get playing() { return !this.el.paused && !this.el.ended && !this.el.error; }
 
   // Must be reached from a click the first time: browsers keep audio locked until then.
@@ -118,7 +120,7 @@ export class Player extends EventTarget {
 
   // Never more than three a second, which keeps pulses under the flicker-risk rate.
   hit() {
-    if (this.sinceBeat < .34) return false;
+    if (this.sinceBeat < (this.grid ? .2 : .34)) return false;
     U.uBeats.value[this.beatSlot] = 0;
     this.beatSlot = (this.beatSlot + 1) % 4;
     this.sinceBeat = 0;
@@ -171,7 +173,12 @@ export class Player extends EventTarget {
     U.uFlow.value += dt * (.35 + U.uLevel.value * 2.4 * Math.min(1, this.intensity));
 
     const s = U.uSpec.value.image.data;
-    for (let i = 0; i < BANDS; i++) s[i] = v[i] * 255;
+    // In a dense mix every band is loud all the time. Hits stand out because the level between them is held back.
+    const kick = U.uKick.value, snap = U.uSnap.value, on = live && this.grid ? 1 : 0;
+    for (let i = 0; i < BANDS; i++) {
+      const x = i / (BANDS - 1), hit = kick * Math.max(0, 1 - x * 1.7) + snap * clamp(x * 1.6 - .2);
+      s[i] = clamp(v[i] * (1 - .42 * on) + hit * (.25 + v[i] * .5) * on) * 255;
+    }
     U.uSpec.value.needsUpdate = true;
     this.histT += dt;
     if (this.histT >= STEP) {
