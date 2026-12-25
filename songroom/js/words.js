@@ -1,10 +1,11 @@
-// Lyrics in the scene. Every word is its own piece of type, so each can arrive when it is sung and kick with the beat.
+// Lyrics in the scene. Lines arrive whole, in one piece. When a file times every word, each word is
+// its own piece of type that lights up as it is sung.
 import { THREE, material, mesh } from './kit.js';
 
 const W = 1536, H = 576;            // texture for one line of lyrics: as sharp as a Quest 3 can show at this size
 const WIDTH = 3, AWAY = 3.1;        // metres: how wide a line may get, and how far off it floats
 const PX = WIDTH / W;
-const LEAD = 1.2, FADE = .28;       // seconds: prepared ahead of time, and leaving
+const LEAD = 1.2, FADE = .16;       // seconds: prepared ahead of time, and leaving
 
 class Slot {
   constructor(shared) {
@@ -18,12 +19,12 @@ attribute vec2 aC; attribute vec4 aT; // middle of the word / start, end, random
 uniform vec4 uLine; uniform float uNow,uLane; varying vec2 vU; varying vec3 vL;
 void main(){
   float synced=uLine.z,t=uNow-aT.x,out_=smoothstep(uLine.y,uLine.y+${FADE},uNow);
-  float here=synced>.5?uNow-uLine.x-aT.w*.02:t; // word-timed lines show up whole, then light up word by word
+  float here=uNow-uLine.x; // every line shows up whole
   float in_=1.-exp(-max(here,0.)*13.);
   float beat=min(min(uBeats[0],uBeats[1]),min(uBeats[2],uBeats[3])),kick=exp(-beat*7.)*(.02+uMood*.05);
   float now=synced*smoothstep(-.03,.05,t)*(1.-smoothstep(aT.y-.02,aT.y+.18,uNow));
   float size=mix(.6,1.,in_)+kick+now*.1;
-  vec2 q=aC+position.xy*size;
+  vec2 q=synced>.5?aC+position.xy*size:(aC+position.xy)*size;
   q.y+=(1.-in_)*-.12+out_*.16*(.6+aT.z)+uLane+sin(uTime*.9+aT.z*6.)*.012;
   float deep=${AWAY.toFixed(1)}-kick*1.2-now*.12+(1.-in_)*.7*aT.z+out_*.3,a=q.x/${AWAY.toFixed(1)}; // bent around you, so both ends are equally far
   vU=uv; vL=vec3(in_*step(0.,here)*(1.-out_),synced>.5?.55+.45*smoothstep(-.03,.06,t):1.,synced>.5?now:exp(-max(here,0.)*4.)*.8);
@@ -40,7 +41,8 @@ vec4 shade(){
   }
 
   // loud: 0..1. Quiet lines are set light and narrow, loud ones heavy and wide.
-  set(line, loud, lane) {
+  // leave: when to start fading out
+  set(line, loud, lane, leave) {
     this.line = line;
     const synced = line.words.length > 0;
     const units = synced ? line.words : split(line.text);
@@ -66,7 +68,6 @@ vec4 shade(){
     const pos = [], uv = [], mid = [], time = [], idx = [], step = px * 1.16, pad = px * .12;
     const top = (H - rows.length * step) / 2;
     let n = 0;
-    const count = rows.reduce((s, r) => s + r.items.length, 0), spread = Math.min(.45, (line.end - line.start) * .3);
     // outlines first, so no outline covers a neighbouring letter
     for (const pass of [0, 1]) rows.forEach((r, j) => {
       const left = (W - r.end) / 2, base = top + j * step + px * .88;
@@ -74,8 +75,8 @@ vec4 shade(){
         if (!pass) { g.strokeStyle = '#00f'; g.strokeText(it.text, left + it.x, base); continue; }
         g.fillStyle = '#f00'; g.fillText(it.text, left + it.x, base);
         const x0 = left + it.x - pad, x1 = left + it.x + it.w + pad, y0 = top + j * step - px * .06, y1 = y0 + step;
-        const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, r1 = Math.random(), v = n * 4;
-        const start = synced ? it.u.start : line.start + (count > 1 ? (n / (count - 1)) * spread : 0);
+        const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, r1 = synced ? Math.random() : 0, v = n * 4;
+        const start = synced ? it.u.start : line.start;
         for (const [x, y] of [[x0, y1], [x1, y1], [x1, y0], [x0, y0]]) {
           pos.push((x - cx) * PX, (cy - y) * PX, 0); uv.push(x / W, 1 - y / H);
           mid.push((cx - W / 2) * PX, (H / 2 - cy) * PX); time.push(start, synced ? it.u.end : line.end, r1, n);
@@ -90,7 +91,7 @@ vec4 shade(){
     geo.setAttribute('aC', new THREE.Float32BufferAttribute(mid, 2));
     geo.setAttribute('aT', new THREE.Float32BufferAttribute(time, 4));
     geo.setIndex(idx);
-    this.own.uLine.value.set(line.start, line.end, synced ? 1 : 0, 0);
+    this.own.uLine.value.set(line.start, leave, synced ? 1 : 0, 0);
     this.own.uLane.value = lane * -.62;
     this.tex.needsUpdate = true;
   }
@@ -138,7 +139,9 @@ export class Words {
         // voices that overlap get rows of their own
         const taken = this.slots.filter((x) => x.line && x.line.end > l.start + .05 && x.line.start < l.end - .05).map((x) => x.lane);
         s.lane = 0; while (taken.includes(s.lane)) s.lane++;
-        s.set(l, loudness(l.start), s.lane);
+        // when the next line follows straight on, clear the space just before it lands
+        const next = lines.find((n) => n.start > l.start + .05 && n.start > l.end - .05);
+        s.set(l, loudness(l.start), s.lane, next && next.start < l.end + FADE ? Math.max(l.start + .2, next.start - FADE * .8) : l.end);
         this.renderer.initTexture(s.tex); // send it to the GPU now, not in the frame it appears
       }
       s.mesh.visible = t >= l.start - .05;
