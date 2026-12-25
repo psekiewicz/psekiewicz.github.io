@@ -21,6 +21,9 @@ export const U = {
   uTreble: { value: 0 },
   uLevel: { value: 0 },
   uBeats: { value: [99, 99, 99, 99] }, // seconds since each of the last four beats
+  uKick: { value: 0 },   // jumps to 1 on a low hit and falls back within a fifth of a second
+  uSnap: { value: 0 },   // the same for bright hits: snares, claps, cymbals
+  uHit: { value: new THREE.Vector2(99, 0) }, // seconds since the last hit, and how hard it was
   uSpec: { value: tex(BANDS, 1) },
   uHist: { value: tex(BANDS, HISTORY) }, // row 0 is now, later rows are older
   uHistF: { value: 0 },
@@ -37,6 +40,7 @@ export const U = {
 
 const GLSL = /* glsl */`
 uniform vec4 uLooks,uGuest; uniform float uMood,uBuild,uRise,uDrop,uTurn;
+uniform vec2 uHit; uniform float uKick,uSnap;
 uniform float uTime,uFlow,uBass,uMid,uTreble,uLevel,uHistF,uH;
 uniform float uBeats[4];
 uniform sampler2D uSpec,uHist;
@@ -50,6 +54,8 @@ float noise(vec3 p){
   return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
              mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);
 }
+// Shakes like a plucked string after every hit. x: where along the string
+float pluck(float x){ return sin(x-uHit.x*30.)*uHit.y*exp(-uHit.x*11.); }
 float fbm(vec3 p){ return noise(p)*.5+noise(p*2.1)*.27+noise(p*4.3)*.15+noise(p*8.7)*.08; }
 // A soft wave leaving the origin on every beat. d: distance, v: speed in m/s, w: width in m
 float waves(float d,float v,float w){

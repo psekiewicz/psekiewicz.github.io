@@ -1,9 +1,9 @@
 // Wet paint: a white void where the song is painted around you.
 // Each brush stroke records one band. Its thickness at any point is how loud that band was when the brush
-// passed, so the paint hanging in the air is the last eleven seconds of the song.
+// passed, so the paint hanging in the air is the last five seconds of the song. Every hit makes the wet paint jump.
 import { THREE, U, C, material, mesh, instanced, dome, strips, rand } from './kit.js';
 
-const SPEED = 2.2, SECONDS = 11, SEGS = 300;
+const SPEED = 5.2, SECONDS = 5, SEGS = 300;
 const STRIPES = 9;
 const SPLATS = 28;
 
@@ -73,6 +73,7 @@ vec3 curve(float u){
   // free loops, stacked hoops, a great flower, or tall crossing waves
   float r=looks(aS.x*(1.+.2*sin(u*.21+aS.z*3.))+aB.z*cos(u*1.35), 4.3+aB.y*.3, aS.x+sin(a*6.)*min(1.3,aS.x*.24), aS.x*1.08);
   float y=looks(aS.y*(1.+.38*sin(u*.17+aS.z*5.))+aB.z*sin(u*1.35), .9+aB.y*.5+.6*sin(a*2.), aS.y+.4+cos(a*6.)*1.15, 3.3+2.7*sin(a*3.+aB.y*.75));
+  r*=1.-uKick*.09; y+=pluck(u*2.+aS.z*5.)*(.07+aS.x*.016)+uKick*sin(a*2.+aS.z*9.)*(.12+aS.x*.03);
   return vec3(cos(a)*r,max(y,.35),sin(a)*r);
 }
 float head(){ return uTime*${SPEED}+aS.z*40.; }
@@ -80,9 +81,10 @@ float head(){ return uTime*${SPEED}+aS.z*40.; }
 float at(float t){ float du=${(SPEED * SECONDS / SEGS).toFixed(5)}; float i=floor(t*${SEGS}.+.5); return i<.5?head():(floor(head()/du)-i+1.)*du; }
 float girth(float u){
   float age=(head()-u)/${SPEED}; 
-  float k=0.; for(int i=-3;i<4;i++){ float o=float(i); k+=past(aB.x,max(age+o*.1+.05,0.))*(4.-abs(o)); } k/=16.; // paint has no sharp corners
+  float k=0.; for(int i=-3;i<4;i++){ float o=float(i); k+=past(aB.x,max(age+o*.028+.01,0.))*(4.-abs(o)); } k/=16.; // paint has no sharp corners
  
-  return aB.w*(.2+k*1.15)*(.6+uMood*.55)*(1.-uBuild*.45)*sqrt(clamp(age*3.,0.02,1.))*smoothstep(${SECONDS}.,${SECONDS - 3.5},age);
+  float front=exp(-pow((age-uHit.x*3.2)*3.5,2.))*uHit.y*exp(-uHit.x*2.); // a bulge racing back from the tip
+  return aB.w*(.16+k*1.25+front*.5)*(1.+uKick*.8)*(.6+uMood*.55)*(1.-uBuild*.45)*sqrt(clamp(age*6.,0.02,1.))*smoothstep(${SECONDS}.,${SECONDS - 1.8},age);
 }
 void frame(float u,out vec3 p,out vec3 T,out vec3 W,out vec3 N){
   p=curve(u); T=normalize(curve(u+.04)-curve(u-.04));
@@ -135,14 +137,14 @@ function ribbon(segs, base) {
 const lane = `${past}
 attribute vec4 aC; attribute vec3 aW,aN; attribute float aI;
 void lay(out vec3 p,out float w,out float k){
-  float band=(aI+.5)/${STRIPES}.; k=past(band*.86,abs(aC.w)/13.);
+  float band=(aI+.5)/${STRIPES}.; k=past(band*.86,abs(aC.w)/22.);
   float x=aI-${((STRIPES - 1) / 2).toFixed(1)};
   float lift=smoothstep(.1,2.5,aC.y);
   p=aC.xyz+aW*x*.36*(1.+lift*.12);
   // slack in the ribbon: the bass travels along it as a wave
-  p+=aN*lift*(sin(aC.w*.55-uTime*1.1+x*.22)*.16+past(.06,abs(aC.w)/13.)*.35);
+  p+=aN*lift*(sin(aC.w*.55-uTime*1.1+x*.22)*.16+past(.06,abs(aC.w)/22.)*.6+uKick*.45+pluck(aC.w*.9+x*.3)*.1);
   p.y=max(p.y,.05); // the curve dips a little where it leaves the floor
-  w=.095+k*.105;
+  w=.07+k*.125;
 }
 `;
 
@@ -244,7 +246,7 @@ attribute float aI; varying vec2 vU; flat varying vec4 vB; varying vec3 vP,vX,vY
 void main(){
   int i=int(aI+.5); vec4 a=uSplat[i],b=uSplatB[i];
   float age=uTime-a.w,life=smoothstep(0.,4.,order(aI));
-  float grow=(1.-exp(-age*11.))*b.x*life;
+  float grow=(1.-exp(-age*24.))*b.x*life;
   vec3 X,Y,p;
   if(b.w>.5){ X=normalize(vec3(-a.z,0.,a.x)); Y=vec3(0.,1.,0.); p=a.xyz; }
   else { float t=b.z; X=vec3(cos(t),0.,sin(t)); Y=vec3(X.z,0.,-X.x); p=vec3(a.x,.006+order(aI)*.0006,a.z); }
@@ -318,8 +320,8 @@ vec4 shade(){ return vec4(wet(normalize(vN),normalize(cameraPosition-vP),pal(vC)
   const beads = instanced(new THREE.SphereGeometry(1, 18, 13), material(`
 attribute vec4 aS; varying vec3 vN,vP; varying float vC;
 void main(){
-  float k=spec(aS.w*.9),a=aS.x+uFlow*.025; vec3 c=vec3(cos(a)*aS.y,aS.z+sin(uTime*.5+aS.w*40.)*.08,sin(a)*aS.y);
-  float size=.014+fract(aS.w*17.)*.026+k*.02; vec3 n=position;
+  float k=spec(aS.w*.9),a=aS.x+uFlow*.025; vec3 c=vec3(cos(a)*aS.y*(1.+uSnap*.07),aS.z+sin(uTime*.5+aS.w*40.)*.08+uKick*(.1+aS.w*.3),sin(a)*aS.y*(1.+uSnap*.07));
+  float size=.014+fract(aS.w*17.)*.026+k*.02+uSnap*.02; vec3 n=position;
   float wob=sin(dot(n,vec3(3.,4.,2.))+uTime*4.+aS.w*30.)*k*.045;
   vec3 p=c+n*size*(1.+wob); vN=n; vP=p; vC=floor(aS.w*${PAL.length}.);
   gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
@@ -338,9 +340,9 @@ vec4 shade(){ return vec4(wet(normalize(vN),normalize(cameraPosition-vP),pal(vC)
     update(dt, cue) {
       S.uPour.value += dt;
       if (cue.section) S.uPour.value = 0;
-      // a splat on every beat, and eight at once when the song drops
-      for (let i = cue.drop ? 8 : cue.beat ? 1 : 0; i > 0; i--) {
-        throwPaint(next, U.uTime.value, (.7 + U.uBass.value * .4) * (.7 + U.uMood.value * .45) * (cue.drop ? 1.25 : 1));
+      // a splat on every hard hit, and eight at once when the song drops
+      for (let i = cue.drop ? 8 : cue.hit > .6 ? 1 : 0; i > 0; i--) {
+        throwPaint(next, U.uTime.value, (.45 + cue.hit * .65) * (.7 + U.uMood.value * .45) * (cue.drop ? 1.25 : 1));
         next = (next + 1) % SPLATS;
       }
       const w = U.uLooks.value;
