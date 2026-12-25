@@ -18,10 +18,11 @@
     <section aria-labelledby="h-song">
       <h2 id="h-song">Song</h2>
       <ul id="queue"></ul>
-      <button id="import" type="button">Import songs</button>
-      <input id="file" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.opus,.flac" multiple hidden>
+      <button id="import" type="button">Import songs or lyrics</button>
+      <input id="file" type="file" multiple hidden>
       <p id="error" role="alert" hidden></p>
       <div id="transport">
+        <canvas id="map" width="560" height="56" aria-hidden="true" hidden></canvas>
         <button id="play" type="button">Play</button>
         <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position in song">
         <output id="time">0:00</output>
@@ -32,6 +33,9 @@
       <legend>Theme</legend>
     </fieldset>
     <p id="blurb" aria-live="polite"></p>
+
+    <label class="switch"><input id="lyrics" type="checkbox" checked><span>Show lyrics</span><small id="about-lyrics" aria-live="polite"></small></label>
+    <label class="switch" id="follow-row"><input id="follow" type="checkbox" checked><span>Follow the song</span><small id="about" aria-live="polite"></small></label>
 
     <fieldset id="intensity">
       <legend>Movement</legend>
@@ -47,7 +51,7 @@
     <p id="xr-note">Checking for a headset…</p>
   </div>
 </main>
-<div id="stage"><p id="look">Drag to look around</p><p id="drop">Drop to add your songs</p></div>
+<div id="stage"><p id="look">Drag to look around</p><p id="drop">Drop to add songs or lyrics</p></div>
 <noscript>Songroom needs JavaScript to draw the scenes.</noscript>
 </body>
 </html>

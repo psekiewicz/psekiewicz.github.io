@@ -8,7 +8,15 @@ const STRIPES = 9;
 const SPLATS = 28;
 
 const PAL = ['#ff2e1f', '#ffc400', '#0a3cff', '#ff4fa3', '#00b8a0', '#ff7a00', '#7a22e8', '#9fdc00', '#12b5ff'];
-const palette = `vec3 pal(float i){ i=mod(floor(i+.5),${PAL.length}.); return ${PAL.map((c, i) => (i < PAL.length - 1 ? `i<${i}.5?${C(c)}:` : C(c))).join('')}; }`;
+// One set of paints for each look
+const SETS = [
+  PAL,
+  ['#ff2e1f', '#ff7a00', '#ffc400', '#ff4fa3', '#ff5a3c', '#ffd84a', '#c4128c', '#ff9d1f', '#1230d8'],
+  ['#0a3cff', '#12b5ff', '#00b8a0', '#7a22e8', '#0a7cff', '#5fe0c0', '#3a1fd0', '#00d0d8', '#ff7a00'],
+  ['#141414', '#ff2e88', '#ffe000', '#141414', '#ff2e1f', '#141414', '#ff2e88', '#0a3cff', '#141414'],
+].map((set) => set.map((c) => new THREE.Color(c)));
+const paints = { value: SETS[0].map((c) => c.clone()) };
+const palette = `uniform vec3 uPal[${PAL.length}]; vec3 pal(float i){ return uPal[int(mod(floor(i+.5),${PAL.length}.))]; }`;
 
 // Glossy paint in a photo studio: a big overhead softbox, a long strip light, white walls.
 const wet = `${palette}
@@ -62,8 +70,9 @@ const brush = `${past}
 attribute vec4 aS; attribute vec4 aB; // radius, height, phase, direction / band, colour, curl, width
 vec3 curve(float u){
   float a=aS.z+aS.w*u/aS.x;
-  float r=aS.x*(1.+.2*sin(u*.21+aS.z*3.))+aB.z*cos(u*1.35);
-  float y=aS.y*(1.+.38*sin(u*.17+aS.z*5.))+aB.z*sin(u*1.35);
+  // free loops, stacked hoops, a great flower, or tall crossing waves
+  float r=looks(aS.x*(1.+.2*sin(u*.21+aS.z*3.))+aB.z*cos(u*1.35), 4.3+aB.y*.3, aS.x+sin(a*6.)*min(1.3,aS.x*.24), aS.x*1.08);
+  float y=looks(aS.y*(1.+.38*sin(u*.17+aS.z*5.))+aB.z*sin(u*1.35), .9+aB.y*.5+.6*sin(a*2.), aS.y+.4+cos(a*6.)*1.15, 3.3+2.7*sin(a*3.+aB.y*.75));
   return vec3(cos(a)*r,max(y,.35),sin(a)*r);
 }
 float head(){ return uTime*${SPEED}+aS.z*40.; }
@@ -73,7 +82,7 @@ float girth(float u){
   float age=(head()-u)/${SPEED}; 
   float k=0.; for(int i=-3;i<4;i++){ float o=float(i); k+=past(aB.x,max(age+o*.1+.05,0.))*(4.-abs(o)); } k/=16.; // paint has no sharp corners
  
-  return aB.w*(.2+k*1.15)*sqrt(clamp(age*3.,0.02,1.))*smoothstep(${SECONDS}.,${SECONDS - 3.5},age);
+  return aB.w*(.2+k*1.15)*(.6+uMood*.55)*(1.-uBuild*.45)*sqrt(clamp(age*3.,0.02,1.))*smoothstep(${SECONDS}.,${SECONDS - 3.5},age);
 }
 void frame(float u,out vec3 p,out vec3 T,out vec3 W,out vec3 N){
   p=curve(u); T=normalize(curve(u+.04)-curve(u-.04));
@@ -143,7 +152,7 @@ float order(float i){ return mod(i-uNext,${SPLATS}.); } // 0 = next to be painte
 `;
 
 export default function paint() {
-  const S = { uSplat: { value: [] }, uSplatB: { value: [] }, uNext: { value: 0 } };
+  const S = { uPal: paints, uSplat: { value: [] }, uSplatB: { value: [] }, uNext: { value: 0 } };
   const T0 = U.uTime.value;
   const throwPaint = (i, born, power) => {
     const wall = i % 3 === 0;
@@ -157,7 +166,7 @@ export default function paint() {
 
   const strokeAttrs = { aS: [4, (i) => STROKES[i].slice(0, 4)], aB: [4, (i) => STROKES[i].slice(4)] };
   const lanes = { aI: [1, (i) => [i]] };
-  const solid = { side: THREE.DoubleSide };
+  const solid = { side: THREE.DoubleSide, uniforms: { uPal: paints } };
 
   const strokes = instanced(tube(SEGS, 10), material(`${brush}
 varying vec3 vN,vW,vP; varying vec4 vS;
@@ -208,7 +217,7 @@ vec4 shade(){
   const shadowFs = `${palette}
 varying vec4 vS;
 vec4 shade(){ float e=1.-vS.x*vS.x; return vec4(mix(${C('#5b6070')},pal(vS.y),.45),e*e*vS.z); }`;
-  const flat = { transparent: true, depthWrite: false, side: THREE.DoubleSide };
+  const flat = { transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uPal: paints } };
   const shadows = instanced(strips(1, SEGS), material(`${brush}
 varying vec4 vS;
 void main(){
@@ -290,6 +299,21 @@ varying vec3 vN,vP; varying float vC;
 vec4 shade(){ return vec4(wet(normalize(vN),normalize(cameraPosition-vP),pal(vC)),1.); }`, { uniforms: S }), SPLATS * FLY,
   { aI: [2, (i) => [i % SPLATS, Math.floor(i / SPLATS)]] });
 
+  // At the start of a new part, paint pours down out of the white all around you, then runs dry
+  const pours = instanced(tube(26, 8), material(`
+attribute vec4 aS; uniform float uPour; varying vec3 vN,vP; varying float vC,vT;
+void main(){
+  float t=uPour-aS.w*.9,top=15.-max(t-2.6-aS.w,0.)*max(t-2.6-aS.w,0.)*5.,low=max(15.-t*t*7.-t*3.,.02);
+  float y=mix(low,top,pow(1.-position.z,2.6)),on=step(0.,t)*step(low+.05,top);
+  float rad=aS.z*(.55+.3*noise(vec3(y*.9+t*2.,aS.x*9.,1.))+.35*exp(-(y-low)*2.5))*(1.+exp(-y*7.)*1.6*step(low,.05));
+  float a=aS.x+sin(y*.7+t)*.015; vec3 p=vec3(cos(a)*aS.y,max(y,.02),sin(a)*aS.y)+vec3(position.x,0.,position.y)*rad*on;
+  if(on<.5) p=vec3(0.,-500.,0.);
+  vN=vec3(position.x,.12,position.y); vP=p; vC=floor(aS.w*97.); vT=y; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+}`, `${wet}
+varying vec3 vN,vP; varying float vC,vT;
+vec4 shade(){ return vec4(wet(normalize(vN),normalize(cameraPosition-vP),pal(vC)),1.); }`, { ...solid, uniforms: { uPal: paints, uPour: (S.uPour = { value: 99 }) } }), 30,
+  { aS: [4, (i) => [(i + rand(.8)) / 30 * Math.PI * 2, rand(5, 10), rand(.06, .19), rand()]] });
+
   // Beads of paint hanging still in the air, close enough to lean around
   const beads = instanced(new THREE.SphereGeometry(1, 18, 13), material(`
 attribute vec4 aS; varying vec3 vN,vP; varying float vC;
@@ -301,7 +325,7 @@ void main(){
   gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
 }`, `${wet}
 varying vec3 vN,vP; varying float vC;
-vec4 shade(){ return vec4(wet(normalize(vN),normalize(cameraPosition-vP),pal(vC)),1.); }`), 110,
+vec4 shade(){ return vec4(wet(normalize(vN),normalize(cameraPosition-vP),pal(vC)),1.); }`, { uniforms: { uPal: paints } }), 110,
   { aS: [4, () => [rand(Math.PI * 2), 1.1 + rand() ** 1.5 * 5, rand(.4, 4), rand()]] });
 
   // Slightly under full white: easier on the eyes in a headset, and highlights can still outshine it
@@ -309,13 +333,21 @@ vec4 shade(){ return vec4(wet(normalize(vN),normalize(cameraPosition-vP),pal(vC)
 
   let next = 0;
   return {
-    objects: [strokes, drips, band, shadows, bandShadow, splats, drops, beads],
+    objects: [strokes, drips, band, shadows, bandShadow, splats, drops, pours, beads],
     backdrop: [nothing],
-    update(dt) {
-      if (U.uBeats.value.includes(0)) {
-        throwPaint(next, U.uTime.value, .75 + U.uBass.value * .5);
+    update(dt, cue) {
+      S.uPour.value += dt;
+      if (cue.section) S.uPour.value = 0;
+      // a splat on every beat, and eight at once when the song drops
+      for (let i = cue.drop ? 8 : cue.beat ? 1 : 0; i > 0; i--) {
+        throwPaint(next, U.uTime.value, (.7 + U.uBass.value * .4) * (.7 + U.uMood.value * .45) * (cue.drop ? 1.25 : 1));
         next = (next + 1) % SPLATS;
       }
+      const w = U.uLooks.value;
+      paints.value.forEach((c, i) => {
+        c.setRGB(0, 0, 0);
+        [w.x, w.y, w.z, w.w].forEach((k, j) => { c.r += SETS[j][i].r * k; c.g += SETS[j][i].g * k; c.b += SETS[j][i].b * k; });
+      });
       const lag = (next - S.uNext.value + SPLATS) % SPLATS;
       S.uNext.value = (S.uNext.value + lag * (1 - Math.exp(-dt * 6))) % SPLATS;
     },

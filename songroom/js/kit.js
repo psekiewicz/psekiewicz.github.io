@@ -24,10 +24,19 @@ export const U = {
   uSpec: { value: tex(BANDS, 1) },
   uHist: { value: tex(BANDS, HISTORY) }, // row 0 is now, later rows are older
   uHistF: { value: 0 },
+  // Cues from the conductor, which knows how the song is built
+  uLooks: { value: new THREE.Vector4(1, 0, 0, 0) }, // share of each of the four looks, adds up to 1
+  uMood: { value: .6 },  // 0 = quiet part, 1 = the loudest part
+  uBuild: { value: 0 },  // winds up to 1 just before a drop
+  uRise: { value: 0 },   // seconds, only running during a build
+  uDrop: { value: 99 },  // seconds since the last drop
+  uGuest: { value: new THREE.Vector4(0, 99, 0, 1) }, // kind, seconds since it came, random, strength
+  uTurn: { value: 0 },   // hue shift of the whole scene, in radians
   uH: { value: 1000 },   // height of the drawing surface in pixels, for point sizes
 };
 
 const GLSL = /* glsl */`
+uniform vec4 uLooks,uGuest; uniform float uMood,uBuild,uRise,uDrop,uTurn;
 uniform float uTime,uFlow,uBass,uMid,uTreble,uLevel,uHistF,uH;
 uniform float uBeats[4];
 uniform sampler2D uSpec,uHist;
@@ -46,8 +55,14 @@ float fbm(vec3 p){ return noise(p)*.5+noise(p*2.1)*.27+noise(p*4.3)*.15+noise(p*
 float waves(float d,float v,float w){
   float s=0.;
   for(int i=0;i<4;i++){ float a=uBeats[i]; float x=(d-a*v)/w; s+=exp(-x*x)*exp(-a*.9)*smoothstep(0.,.15,a); }
+  // a drop sends out one much bigger wave
+  float x=(d-uDrop*v*1.4)/(w*1.7); s+=2.*exp(-x*x)*exp(-uDrop*.7)*smoothstep(0.,.15,uDrop);
   return s;
 }
+// Pick or blend four alternatives by the current look
+float looks(float a,float b,float c,float d){ return dot(uLooks,vec4(a,b,c,d)); }
+vec3 turnHue(vec3 c){ float k=cos(uTurn),s=sin(uTurn); vec3 g=vec3(.57735);
+  return max(c*k+cross(g,c)*s+g*dot(g,c)*(1.-k),0.); }
 // Band for a direction around the viewer: bass straight ahead, treble behind, mirrored left and right
 float around(vec2 xz){ return abs(atan(xz.x,-xz.y))/3.14159; }
 `;
@@ -66,6 +81,7 @@ export function material(vs, fs, { uniforms = {}, add = false, ...opts } = {}) {
     fragmentShader: `${GLSL}${fs}
 void main(){
   gl_FragColor=shade();
+  gl_FragColor.rgb=turnHue(gl_FragColor.rgb);
   #include <colorspace_fragment>
   gl_FragColor.rgb+=(hash(vec3(gl_FragCoord.xy,1.))-.5)/255.;
 }`,
@@ -121,7 +137,9 @@ vec4 shade(){
   float d=length(gl_PointCoord-.5)*2.;
   float a=1.-smoothstep(${add ? '0.' : '.75'},1.,d);
   if(a<.01) discard;
-  return vec4(vC.rgb,vC.a*a${add ? '*a' : ''});
+  ${add ? 'return vec4(vC.rgb,vC.a*a*a);' : `// drawn as a small shiny ball
+  vec2 q=gl_PointCoord-.5; float hi=1.-smoothstep(.05,.13,length(q-vec2(-.13,-.17)));
+  return vec4(mix(vC.rgb*(1.-d*d*.3-q.y*.35),vec3(1.),hi*.8),vC.a*a);`}
 }`, { transparent: true, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending });
   const o = new THREE.Points(g, mat);
   o.frustumCulled = false;

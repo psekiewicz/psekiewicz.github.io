@@ -2,6 +2,9 @@ import { THREE, U, mesh } from './kit.js';
 import { THEMES } from './themes.js';
 import { Player } from './audio.js';
 import { Panel } from './panel.js';
+import { Conductor } from './conductor.js';
+import { guests } from './guests.js';
+import { Words } from './words.js';
 
 const $ = (id) => document.getElementById(id);
 const stage = $('stage');
@@ -50,25 +53,35 @@ function build(theme) {
     world.group.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
   }
   const { objects, backdrop, update } = theme.build();
-  const group = new THREE.Group().add(...backdrop, ...objects);
+  const group = new THREE.Group().add(...backdrop, ...objects, guests(...theme.guests));
   world = { group, backdrop, update };
+  words.colour(theme.lyrics);
   for (const h of hands) { h.beam.material.color.set(theme.ui[2]); h.dot.material.color.set(theme.ui[1]); }
   for (const o of backdrop) o.visible = !seeThrough;
   scene.add(group);
 }
 
 const player = new Player();
+const conductor = new Conductor(player);
+player.addEventListener('load', () => conductor.study(player.loaded));
+const words = new Words(renderer);
+scene.add(words.group);
+player.addEventListener('lyrics', (e) => Words.prepare(e.detail));
 const app = {
   player,
+  conductor,
+  words,
   theme: THEMES.find((t) => t.id === store.get('theme')) || THEMES[0],
   setTheme(id) {
     const theme = THEMES.find((t) => t.id === id);
     if (theme === app.theme) return;
     app.theme = next = theme;
     store.set('theme', id);
-    paint();
+    paint(); sync();
   },
   setIntensity(v) { player.intensity = v; store.set('intensity', v); paint(); },
+  setFollow(v) { conductor.follow = v; store.set('follow', v ? 'yes' : 'no'); paint(); sync(); },
+  setLyrics(v) { words.show = v; store.set('lyrics', v ? 'yes' : 'no'); paint(); sync(); },
   exit() { renderer.xr.getSession()?.end(); },
 };
 
@@ -85,13 +98,39 @@ function paint() {
   document.querySelector(`[name=theme][value=${app.theme.id}]`).checked = true;
   $('blurb').textContent = app.theme.blurb;
   for (const r of document.querySelectorAll('[name=intensity]')) r.checked = +r.value === player.intensity;
+  $('follow').checked = conductor.follow;
+  $('lyrics').checked = words.show;
 }
+conductor.follow = store.get('follow') !== 'no';
+words.show = store.get('lyrics') !== 'no';
+$('lyrics').addEventListener('change', (e) => app.setLyrics(e.target.checked));
+$('follow').addEventListener('change', (e) => app.setFollow(e.target.checked));
 const saved = store.get('intensity');
 player.intensity = [.5, 1, 1.6].includes(+saved) ? +saved : calmUser ? .5 : 1;
 for (const r of document.querySelectorAll('[name=intensity]')) r.addEventListener('change', () => app.setIntensity(+r.value));
 paint();
 
 const clock = (s) => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '0:00');
+// The song as the app understands it: one block per bar, as tall as it is loud, coloured by section
+function drawMap() {
+  const map = conductor.follow ? conductor.map : null, el = $('map'), box = $('about');
+  const n = map?.sections.length;
+  box.textContent = !conductor.follow ? 'Off: the scene keeps one arrangement.'
+    : !player.loaded ? 'Scenes change with each part of the song.'
+      : conductor.state === 'busy' ? 'Listening ahead…'
+        : map ? `${Math.round(map.bpm)} BPM, ${n} ${n === 1 ? 'part' : 'parts'}${map.drops ? `, ${map.drops} ${map.drops === 1 ? 'drop' : 'drops'}` : ''}` : 'Following the song live.';
+  el.hidden = !map;
+  if (!map) return;
+  const g = el.getContext('2d'), W = el.width, H = el.height;
+  g.clearRect(0, 0, W, H);
+  g.fillStyle = app.theme.ui[1];
+  for (const s of map.sections) for (let b = s.from; b < s.to; b++) {
+    const at = (i) => (map.beats[Math.min(map.beats.length - 1, map.phase + i * map.meter)] / map.duration) * W;
+    const h = 5 + map.energy[b] * (H - 5), x = b ? at(b) : 0;
+    g.globalAlpha = [1, .6, .8, .4][s.look];
+    g.fillRect(x + (b === s.from ? 3 : 0), H - h, Math.max(1, at(b + 1) - x - (b === s.from ? 3 : 0) + .5), h);
+  }
+}
 let listed = 0;
 function sync() {
   const list = $('queue');
@@ -109,6 +148,10 @@ function sync() {
     if (on && !b.hasAttribute('aria-current')) { b.setAttribute('aria-current', 'true'); b.scrollIntoView({ block: 'nearest' }); } else if (!on) b.removeAttribute('aria-current');
   });
   $('play').textContent = player.playing ? 'Pause' : 'Play';
+  drawMap();
+  const l = player.track.lyrics, count = l?.lines.length;
+  $('about-lyrics').textContent = !l ? 'Import an .lrc or .lyricsfile.yaml file with this song.'
+    : l.instrumental ? 'This song is marked as instrumental.' : `${count} ${count === 1 ? 'line' : 'lines'}, timed by ${l.lines.some((x) => x.words.length) ? 'word' : 'line'}`;
   $('error').hidden = !player.error; $('error').textContent = player.error;
 }
 player.addEventListener('change', sync);
@@ -217,7 +260,10 @@ let last = 0, slow = 0;
 renderer.setAnimationLoop((now) => {
   const dt = Math.min(.1, Math.max(0, (now - last) / 1000)); last = now;
   player.update(dt);
-  world.update?.(dt);
+  const cue = conductor.update(dt);
+  world.update?.(dt, cue);
+  words.update(dt, conductor.t, player.loaded === player.track ? player.track.lyrics : null, camera, (t) => conductor.loudness(t), panel.mesh.visible);
+  { const w = U.uLooks.value, h = app.theme.hues; U.uTurn.value = next ? U.uTurn.value : w.x * h[0] + w.y * h[1] + w.z * h[2] + w.w * h[3]; }
 
   const xr = renderer.xr.isPresenting;
   if (xr) {
