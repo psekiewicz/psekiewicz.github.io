@@ -34,14 +34,13 @@ export const U = {
   uBuild: { value: 0 },  // winds up to 1 just before a drop
   uRise: { value: 0 },   // seconds, only running during a build
   uDrop: { value: 99 },  // seconds since the last drop
-  uGuest: { value: new THREE.Vector4(0, 99, 0, 1) }, // kind, seconds since it came, random, strength
-  uTurn: { value: 0 },   // hue shift of the whole scene, in radians
+  uGuest: { value: new THREE.Vector4(0, 99, 0, 1) }, // unused, seconds since the last visitor came, random, unused
   uDetail: { value: 1 }, // 0.2..1, set by quality.js
   uH: { value: 1000 },   // height of the drawing surface in pixels, for point sizes
 };
 
 const GLSL = /* glsl */`
-uniform vec4 uLooks,uGuest; uniform float uMood,uBuild,uRise,uDrop,uTurn;
+uniform vec4 uLooks,uGuest; uniform float uMood,uBuild,uRise,uDrop;
 uniform vec2 uHit; uniform float uKick,uSnap,uDetail;
 uniform float uTime,uFlow,uBass,uMid,uTreble,uLevel,uHistF,uH;
 uniform float uBeats[4]; uniform vec4 uStrikes[4];
@@ -80,8 +79,9 @@ float waves(float d,float v,float w){
 }
 // Pick or blend four alternatives by the current look
 float looks(float a,float b,float c,float d){ return dot(uLooks,vec4(a,b,c,d)); }
-vec3 turnHue(vec3 c){ float k=cos(uTurn),s=sin(uTurn); vec3 g=vec3(.57735);
-  return max(c*k+cross(g,c)*s+g*dot(g,c)*(1.-k),0.); }
+vec3 pick(vec3 a,vec3 b,vec3 c,vec3 d){ return a*uLooks.x+b*uLooks.y+c*uLooks.z+d*uLooks.w; }
+// Plain daylight: one side lit, one side in shade, a soft edge between
+vec3 matte(vec3 n,vec3 sun,vec3 lit,vec3 shade){ return mix(shade,lit,smoothstep(-.15,.55,dot(n,sun))); }
 // Band for a direction around the viewer: bass straight ahead, treble behind, mirrored left and right
 float around(vec2 xz){ return abs(atan(xz.x,-xz.y))/3.14159; }
 `;
@@ -92,6 +92,9 @@ export const C = (hex) => {
   return `vec3(${c.r.toFixed(5)},${c.g.toFixed(5)},${c.b.toFixed(5)})`;
 };
 
+// The same thing in four colours, one for each look
+export const looks = (...hex) => `pick(${hex.map(C).join(',')})`;
+
 // vs: a full vertex shader. fs: must define `vec4 shade()`.
 export function material(vs, fs, { uniforms = {}, add = false, ...opts } = {}) {
   return new THREE.ShaderMaterial({
@@ -100,7 +103,6 @@ export function material(vs, fs, { uniforms = {}, add = false, ...opts } = {}) {
     fragmentShader: `${GLSL}${fs}
 void main(){
   gl_FragColor=shade();
-  gl_FragColor.rgb=turnHue(gl_FragColor.rgb);
   #include <colorspace_fragment>
   gl_FragColor.rgb+=(hash(vec3(gl_FragCoord.xy,1.))-.5)/255.;
 }`,
@@ -134,7 +136,7 @@ export function instanced(base, mat, count, attrs, order = 0) {
 export const scatter = (m) => { m.userData.thin = m.geometry.instanceCount; return m; };
 
 // body: GLSL that sets `p` (world position), `size` (metres) and `col` (rgb, brightness) from `s` (four random numbers)
-export function points(count, body, { add = true, decl = '', seed = rnd4 } = {}) {
+export function points(count, body, { add = true, plain = false, decl = '', seed = rnd4 } = {}) {
   const g = new THREE.BufferGeometry();
   const s = new Float32Array(count * 4);
   for (let i = 0; i < count; i++) s.set(seed(i), i * 4);
@@ -160,7 +162,7 @@ vec4 shade(){
   float d=length(gl_PointCoord-.5)*2.;
   float a=1.-smoothstep(${add ? '0.' : '.75'},1.,d);
   if(a<.01) discard;
-  ${add ? 'return vec4(vC.rgb,vC.a*a*a);' : `// drawn as a small shiny ball
+  ${add ? 'return vec4(vC.rgb,vC.a*a*a);' : plain ? 'return vec4(vC.rgb,vC.a*a);' : `// drawn as a small shiny ball
   vec2 q=gl_PointCoord-.5; float hi=1.-smoothstep(.05,.13,length(q-vec2(-.13,-.17)));
   return vec4(mix(vC.rgb*(1.-d*d*.3-q.y*.35),vec3(1.),hi*.8),vC.a*a);`}
 }`, { transparent: true, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending });

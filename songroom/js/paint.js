@@ -7,13 +7,13 @@ const SPEED = 5.2, SECONDS = 5, SEGS = 300;
 const STRIPES = 9;
 const SPLATS = 28;
 
-const PAL = ['#ff2e1f', '#ffc400', '#0a3cff', '#ff4fa3', '#00b8a0', '#ff7a00', '#7a22e8', '#9fdc00', '#12b5ff'];
-// One set of paints for each look
+const PAL = ['#d9391e', '#f2b705', '#1f4fc0', '#f3a6b4', '#1d1c1a', '#e4682a', '#2f7d57', '#f4efe2', '#7fb2dc'];
+// One set of paints for each look, mixed by hand
 const SETS = [
   PAL,
-  ['#ff2e1f', '#ff7a00', '#ffc400', '#ff4fa3', '#ff5a3c', '#ffd84a', '#c4128c', '#ff9d1f', '#1230d8'],
-  ['#0a3cff', '#12b5ff', '#00b8a0', '#7a22e8', '#0a7cff', '#5fe0c0', '#3a1fd0', '#00d0d8', '#ff7a00'],
-  ['#141414', '#ff2e88', '#ffe000', '#141414', '#ff2e1f', '#141414', '#ff2e88', '#0a3cff', '#141414'],
+  ['#c8321c', '#ef9a2d', '#f2c230', '#7d1f1c', '#f4c9b0', '#1d1c1a', '#e4682a', '#f4efe2', '#9b2a4a'],
+  ['#1f4fc0', '#8fb9dc', '#15294f', '#2f7d57', '#c9dbe6', '#e4682a', '#1f4fc0', '#f4efe2', '#4c8f9e'],
+  ['#1d1c1a', '#1d1c1a', '#d9391e', '#1d1c1a', '#8b877e', '#1d1c1a', '#f2b705', '#1d1c1a', '#d9391e'],
 ].map((set) => set.map((c) => new THREE.Color(c)));
 const paints = { value: SETS[0].map((c) => c.clone()) };
 const palette = `uniform vec3 uPal[${PAL.length}]; vec3 pal(float i){ return uPal[int(mod(floor(i+.5),${PAL.length}.))]; }`;
@@ -30,7 +30,7 @@ vec3 wet(vec3 n,vec3 v,vec3 c){
   float box=smoothstep(.56-e,.56+e,r.y)*smoothstep(.91+e,.91-e,r.y)*smoothstep(.58+e,.58-e,abs(r.x))*small;
   float strip=smoothstep(.035+e*.5,.035-e*.5,abs(r.y-.22))*smoothstep(.1,.35,abs(r.x))*small*small;
   float f=pow(1.-max(dot(n,v),0.),4.);
-  return k+(1.-k)*min(box*.8+strip*.32+f*.3,1.);
+  return k+(1.-k)*min(box*.42+strip*.12+f*.16,1.);
 }
 // Bristle marks: grooves along the stroke, and a second colour that never quite mixed in.
 vec3 brushed(vec3 n,vec3 w,vec3 v,float across,float along,float a,float b,float seed){
@@ -42,8 +42,10 @@ vec3 brushed(vec3 n,vec3 w,vec3 v,float across,float along,float a,float b,float
   g2=mix(.5,g2,fine); g1=mix(.5,g1,broad);
   float s=.05+px*2.5;
   vec3 c=mix(pal(a),pal(b),smoothstep(.68-s,.68+s,g1*.75+g2*.25)*broad);
-  c=mix(c,vec3(1.),smoothstep(.79-s*.6,.79+s*.6,g2*.6+g1*.4)*.7*fine);
-  n=normalize(n+w*((g2-.5)*.4+(g1-.5)*.35));
+  c=mix(c,vec3(1.),smoothstep(.79-s*.6,.79+s*.6,g2*.6+g1*.4)*.35*fine);
+  // deep grooves, and hairs of the brush that ran dry
+  float g3=mix(.5,uDetail>.5?noise(vec3(across*34.,along*.5,seed+4.)):g2,fine); c*=1.-.3*smoothstep(.6,.8,g3)*fine;
+  n=normalize(n+w*((g2-.5)*.95+(g1-.5)*.6+(g3-.5)*.5));
   return wet(n,v,c);
 }`;
 
@@ -320,20 +322,6 @@ varying vec3 vN,vP; varying float vC,vT;
 vec4 shade(){ return vec4(wet(normalize(vN),normalize(cameraPosition-vP),pal(vC)),1.); }`, { ...solid, uniforms: { uPal: paints, uPour: (S.uPour = { value: 99 }) } }), 30,
   { aS: [4, (i) => [(i + rand(.8)) / 30 * Math.PI * 2, rand(5, 10), rand(.06, .19), rand()]] });
 
-  // Beads of paint hanging still in the air, close enough to lean around
-  const beads = scatter(instanced(new THREE.SphereGeometry(1, 18, 13), material(`
-attribute vec4 aS; varying vec3 vN,vP; varying float vC;
-void main(){
-  float k=spec(aS.w*.9),a=aS.x+uFlow*.025; vec3 c=vec3(cos(a)*aS.y*(1.+uSnap*.07),aS.z+sin(uTime*.5+aS.w*40.)*.08+uKick*(.1+aS.w*.3),sin(a)*aS.y*(1.+uSnap*.07));
-  float size=.014+fract(aS.w*17.)*.026+k*.02+uSnap*.02; vec3 n=position;
-  float wob=sin(dot(n,vec3(3.,4.,2.))+uTime*4.+aS.w*30.)*k*.045;
-  vec3 p=c+n*size*(1.+wob); vN=n; vP=p; vC=floor(aS.w*${PAL.length}.);
-  gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
-}`, `${wet}
-varying vec3 vN,vP; varying float vC;
-vec4 shade(){ return vec4(wet(normalize(vN),normalize(cameraPosition-vP),pal(vC)),1.); }`, { uniforms: { uPal: paints } }), 110,
-  { aS: [4, () => [rand(Math.PI * 2), 1.1 + rand() ** 1.5 * 5, rand(.4, 4), rand()]] }));
-
   // Puddles that behave like paint on a loudspeaker: each hit throws up spikes that stretch, bead and fall back
   const POOLS = [[-.55, 4.2, 1.1], [.5, 3.6, .9], [1.35, 4.6, 1.2], [-1.45, 3.7, .95], [2.3, 4.1, 1.05], [-2.4, 4.8, 1.25], [0, 7.4, 1.7], [3.1, 6, 1.4]], SPIKES = 26;
   const pool = `${palette}
@@ -367,11 +355,11 @@ varying vec3 vN,vP; varying float vC;
 vec4 shade(){ return vec4(wet(normalize(vN),normalize(cameraPosition-vP),pal(vC)),1.); }`, solid), POOLS.length, poolAttrs(1));
 
   // Slightly under full white: easier on the eyes in a headset, and highlights can still outshine it
-  const nothing = dome(`c=mix(${C('#f4f4f3')},${C('#e6e9ee')},smoothstep(.15,1.,abs(d.y)));`);
+  const nothing = dome(`c=mix(${C('#f4f2ec')},${C('#e4e1d9')},smoothstep(.15,1.,abs(d.y)));`);
 
   let next = 0;
   return {
-    objects: [strokes, drips, band, shadows, bandShadow, splats, puddles, spikes, drops, pours, beads],
+    objects: [strokes, drips, band, shadows, bandShadow, splats, puddles, spikes, drops, pours],
     backdrop: [nothing],
     update(dt, cue) {
       S.uPour.value += dt;

@@ -1,8 +1,7 @@
 // Turns the map of a song (listen.js) into cues for the scenes: which look, how intense,
-// a build that winds up, a drop, and a guest effect every few bars.
+// a build that winds up, a drop, and a visit (birds, a whale, a comet) every few bars.
 import { U } from './kit.js';
 
-const GUESTS = 5;
 const ease = (rate, dt) => 1 - Math.exp(-dt * rate);
 
 export class Conductor {
@@ -91,9 +90,7 @@ export class Conductor {
     if (cue.drop) U.uDrop.value = 0;
     if (cue.phrase || cue.section || cue.drop) {
       const g = U.uGuest.value;
-      let kind = cue.drop ? 0 : 1 + Math.floor(Math.random() * (GUESTS - 1));
-      if (!cue.drop && kind === g.x) kind = 1 + (kind % (GUESTS - 1)); // never the same one twice running
-      g.set(kind, 0, Math.random() * 6.28, cue.drop ? 1 : .55 + mood * .45);
+      if (g.y > 15 || cue.drop) g.set(0, 0, Math.random() * 6.28, 1); // let the last one finish first
     }
 
     const w = U.uLooks.value, k = ease(U.uDrop.value < 1 ? 9 : 4, dt);
@@ -130,7 +127,7 @@ export class Conductor {
       // and let every other one pass in fast songs: waves need time to travel
       if (map.bpm > 140 && inBar % 2) { /* rest */ } else if (map.strength[b] > .22 || (e > .5 && map.strength[b] > .08)) cue.beat = this.player.hit();
       const since = bar - here.from;
-      // a guest every four bars, every eight while the music is quiet
+      // a visitor every four bars, every eight while the music is quiet
       if (inBar === 0 && since > 0 && since % (here.energy < .35 ? 8 : 4) === 0 && here.to - bar > 1) cue.phrase = true;
     }
     if (s !== this.section) {

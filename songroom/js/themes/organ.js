@@ -1,87 +1,82 @@
-// Pipe organ: brass pipes shoot up when their note sounds, and breathe fire on the hits.
-import { THREE, C, material, mesh, instanced, points, dome, disc, strips } from '../kit.js';
+// Pipe organ: plaster, tin and oak in plain daylight. The sun really comes in through the windows.
+import { THREE, C, looks, material, mesh, instanced, points, disc, rand } from '../kit.js';
+
+const R = 23, BAYS = 14;
+const hall = `
+vec3 sunDir(){ return normalize(pick(vec3(-.62,.4,.62),vec3(-.86,.3,.1),vec3(.7,.42,.5),vec3(-.62,.4,.62))); }
+float sunPower(){ return looks(1.,1.15,.8,.0)*(.62+uKick*1.); }
+vec3 sunHue(){ return ${looks('#fff1d2', '#f4a35c', '#dfe7e2', '#000000')}; }
+vec3 fill(){ return (.9+uKick*.3)*${looks('#c9c2b6', '#a88470', '#c3cac2', '#3b3738')}; } // light from everywhere else
+// 1 inside the glass of a window, 0 on the wall and on the bars. a: around the hall, y: height
+float glass(float a,float y,float w){
+  float x=(fract(a/TAU*${BAYS}.)-.5)*${(R * Math.PI * 2 / BAYS).toFixed(3)},top=y-10.4; float d=top>0.?length(vec2(x,top)):abs(x);
+  float g=smoothstep(1.75+w,1.75-w,d)*smoothstep(4.-w,4.+w,y); vec2 b=abs(fract(vec2(x/.875+.5,y/1.3))-.5); g*=smoothstep(.045-w*.6,.045+w*.6,min((.5-b.x)*.875,(.5-b.y)*1.3)); return g; }
+// How much sun reaches a point: follow the light back to the wall and see whether it meets a window
+float sunAt(vec3 p){ vec3 l=sunDir(); float A=dot(l.xz,l.xz),B=dot(p.xz,l.xz),D=dot(p.xz,p.xz)-${(R * R).toFixed(1)}; float t=(-B+sqrt(max(B*B-A*D,0.)))/A; vec3 q=p+l*t; return glass(atan(q.z,q.x),q.y,.035+t*.0025); }
+vec3 candle(vec3 p){ return ${C('#ff9c4a')}*uLooks.w*(.10+.55*exp(-max(p.y,0.)*.28))*(.62+uKick*1.15); }`;
 
 export default function organ() {
-  const place = `
-attribute vec4 aS; uniform float uFlip; // angle, radius, width, height
-float hang(){ return uLooks.z*step(.5,mod(floor(aS.y*2.),2.)); } // in one look, every other ring hangs from the roof
-vec3 foot(){
-  float ring=floor((aS.y-4.)/2.05+.5),t=aS.x/TAU;
-  vec3 A=vec3(cos(aS.x)*aS.y,0.,sin(aS.x)*aS.y);
-  float a=aS.x+uFlow*.03*(ring-1.5); vec3 B=vec3(cos(a)*aS.y,fract(t*2.+ring*.25)*(2.2+ring*1.1),sin(a)*aS.y);
-  float side=t<.5?-1.:1.,z=fract(t*2.)-.5; vec3 D=vec3(side*(3.6+ring*1.7),0.,z*(26.+ring*4.)-3.);
-  return A*(uLooks.x+uLooks.z)+B*uLooks.y+D*uLooks.w;
-}
-float note(){ float t=aS.x/TAU; return looks(abs(fract(t+.25)*2.-1.),abs(fract(t*4.)*2.-1.),abs(fract(t*2.)*2.-1.),abs(fract(t*2.)*2.-1.)); }
-float id(){ return floor(aS.x*31.+aS.y*7.); }
-float tall(out float k,out float s){
-  k=hist(note()*.94,(aS.y-4.)*.03); s=struck(id(),.15,4.5);
-  float shape=looks(1.+.3*cos(note()*3.14159),.62,.75,.8+.5*cos(note()*6.28));
-  return aS.w*shape*(.62+uMood*.35)*(1.-uBuild*.35)+k*(1.1+aS.w*.3)+s*(1.2+aS.w*.28)+shock(aS.y,13.,1.6)*.45;
-}`;
-  const vs = `${place}
-varying vec3 vN,vP; varying vec4 vE;
-void main(){ float k,s; float h=tall(k,s),g=hang(); vec3 p=position; float j=floor(p.y*3.+.5); // rings of the tube: tip of the foot, shoulder, just above it, top
-  p.xz*=aS.z*(j<.5?.34:1.); p.y=j<.5?0.:j<1.5?.5:j<2.5?.54:max(h,.6); vec3 b=foot();
-  float y=p.y; p+=b; p.y=mix(p.y,9.5+aS.w*.3-y,g); vP=p; vN=normal; if(j<1.5&&normal.y<.5) vN.y=-.35; vE=vec4(k,s,h,y); p.y*=uFlip;
-  gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
-  const fs = `uniform float uFlip; varying vec3 vN,vP; varying vec4 vE;
-vec4 shade(){
-  vec3 n=normalize(vN),v=normalize(cameraPosition-vP); float f=max(dot(n,normalize(vec3(-vP.x,0.,-vP.z))),0.);
-  float x=dot(n,normalize(vec3(v.z,0.,-v.x))); // where across the pipe: polished brass is a row of soft stripes
-  vec3 c=mix(${C('#3a0d08')},${C('#d98a2b')},.15+.75*f)*(.55+.45*smoothstep(.0,2.4,vP.y));
-  c+=${C('#fff0b8')}*(smoothstep(.16,.0,abs(x+.38))*.75+smoothstep(.05,.0,abs(x-.5))*.35)+${C('#ff4a2a')}*pow(1.-max(dot(n,v),0.),3.)*.35;
-  float top=vE.z-vE.w; c+=mix(${C('#ff5a24')},${C('#ffe9a8')},vE.y)*(exp(-top*1.8)*(.1+vE.x*.8+vE.y*2.2)+waves(vE.w,6.,.4)*.35);
-  // the mouth: a slit with a pointed upper lip pressed into the metal above it
-  float an=acos(clamp(f,-1.,1.))/.62,y=vE.w-.6,tip=.55*(1.-an),w=fwidth(y)+.004;
-  float lip=smoothstep(-w,w,tip-y)*smoothstep(-w,w,y),slit=smoothstep(-w,w,.1-y)*smoothstep(-w,w,y)*step(an,.95);
-  c=mix(c,c*.55+${C('#7a2a10')}*.25,lip); c=mix(c,${C('#140204')}+${C('#ffb24d')}*(vE.x+vE.y*2.),slit);
-  c+=${C('#ffdf95')}*smoothstep(.035,.01,abs(top-.16))*.4; // a raised ring below the rim
-  if(vN.y>.9) c=${C('#160305')}+${C('#ff7a2a')}*(vE.x*.3+vE.y*1.4); // open at the top
-  if(uFlip<0.) c*=.4*exp(-vP.y*.28); return vec4(mix(c,${C('#3a0a14')},1.-exp(-max(length(vP.xz)-11.,0.)*.06)),1.); }`;
-  const list = [];
-  [[36, 4.4, .2, 1.4], [44, 6.1, .29, 3], [48, 8.2, .38, 5], [52, 10.8, .48, 7.6]].forEach(([n, r, w, h], j) => { for (let i = 0; i < n; i++) list.push([((i + (j % 2) * .5) / n) * Math.PI * 2, r, w, h]); });
-  const at = { aS: [4, (i) => list[i]] }, one = { value: 1 };
-  const tube = new THREE.CylinderGeometry(1, 1, 1, 16, 3).translate(0, .5, 0);
-  const pipes = (flip) => instanced(tube, material(vs, fs, { uniforms: { uFlip: { value: flip } }, side: flip < 0 ? THREE.BackSide : THREE.FrontSide }), list.length, at);
-
-  // A tongue of fire over every pipe that was struck
-  const fire = instanced(strips(3, 8), material(`${place}
-varying vec3 vF;
-void main(){ float k,s; float h=tall(k,s),g=hang(),t=position.y; vec3 b=foot(); float a=position.z/3.*3.14159+aS.x;
-  float len=s*(1.3+aS.w*.24),w=aS.z*1.5*sin(pow(t,.6)*3.14159)*(.6+s*.5);
-  vec3 p=vec3(cos(a)*position.x*w,t*len,sin(a)*position.x*w); p.xz+=vec2(sin(t*7.-uTime*17.+aS.x*9.),cos(t*6.-uTime*15.))*.12*t*len;
-  float y=b.y+h+p.y; y=mix(y,9.5+aS.w*.3-h-p.y,g); p=vec3(b.x+p.x,y,b.z+p.z); if(s<.04) p=vec3(0.,-300.,0.);
-  vF=vec3(position.x,t,s); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`, `
-varying vec3 vF;
-vec4 shade(){ float e=1.-abs(vF.x); vec3 c=mix(${C('#fff6c8')},${C('#ff9a1f')},smoothstep(.0,.5,vF.y)); c=mix(c,${C('#ff2d12')},smoothstep(.45,1.,vF.y));
-  return vec4(c,e*smoothstep(1.,.5,vF.y)*min(1.,vF.z*2.2)); }`, { add: true, side: THREE.DoubleSide, uniforms: { uFlip: one } }), list.length, at, 4);
-
-  const floor = mesh(disc(0, 60, 24, 80), material(`
-varying vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`, `
+  const seen = 'varying vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }';
+  const wall = mesh(new THREE.CylinderGeometry(R, R, 16, 112, 1, true).translate(0, 8, 0), material(seen, `${hall}
 varying vec3 vP;
-vec4 shade(){ float r=length(vP.xz),a=atan(vP.z,vP.x),w=max(fwidth(r),1e-4);
-  float ring=1.-smoothstep(.012,.02+w*1.5,abs(fract(r*.8)-.5)/.8); ring*=smoothstep(9.,2.,r);
-  float s=shock(r,13.,.7); vec3 c=mix(${C('#2a070c')},${C('#4a0f16')},step(0.,sin(a*18.)*sin(r*3.93)))+${C('#ffb347')}*ring*(.35+s*2.)+${C('#ff5a2a')}*s*.55;
-  return vec4(c,mix(.62,1.,smoothstep(8.,18.,r))+ring*.3); }`, { transparent: true, depthWrite: false }), 1);
-  const hall = dome(`float up=max(d.y,0.),a=atan(d.z,d.x); c=mix(${C('#3a0a14')},${C('#7a1a26')},smoothstep(0.,.6,up)); c*=.6+.55*pow(abs(cos(a*6.)),6.);
-  c+=${C('#ffd48a')}*smoothstep(.9,1.,up)*(.6+uKick);`, 144, 44);
-  // Stained glass: every hit lights up other windows, and the panes follow the notes
-  const windows = instanced(new THREE.PlaneGeometry(1, 1), material(`
-attribute float aI; varying vec3 vU;
-void main(){ float a=(aI+.5)/12.*TAU; vec3 d=vec3(cos(a),0.,sin(a)),s=vec3(-d.z,0.,d.x); vU=vec3(position.xy*vec2(1.,2.2),aI);
-  gl_Position=projectionMatrix*viewMatrix*vec4(d*34.+s*position.x*8.+vec3(0.,17.+position.y*17.6,0.),1.); }`, `
-varying vec3 vU;
-vec4 shade(){ vec2 p=vU.xy; float i=floor(vU.z+.5),w=fwidth(p.x)*1.2;
-  float top=length(vec2(p.x,max(p.y-.6,0.)))-.48; float in_=smoothstep(w,-w,top)*smoothstep(-1.08-w,-1.08+w,p.y); if(in_<.01) discard;
-  vec2 q=p-vec2(0.,.55); float r=length(q),a=atan(q.y,q.x),lead,id; // a rose above, diamonds below
-  if(r<.4){ float n=r<.13?1.:r<.27?8.:12.,ring=r<.13?0.:r<.27?1.:2.,k=fract(a/TAU*n+.5)-.5; id=floor(a/TAU*n+.5)+ring*17.; lead=min(min(abs(r-.13),abs(r-.27)),min(.4-r,n<2.?1.:(.5-abs(k))*r*TAU/n)); }
-  else { vec2 g=vec2(p.x+p.y*.6,p.x-p.y*.6)*4.; vec2 k=abs(fract(g)-.5); id=floor(g.x)*3.+floor(g.y)*7.+60.; lead=min((.5-max(k.x,k.y))*.2,r-.4); }
-  lead=min(lead,-top); float h=hash(vec3(id,i,3.)),k=spec(h*.8),s=struck(i,.35,3.5);
-  vec3 c=h<.3?${C('#ff3b2a')}:h<.5?${C('#ffb21f')}:h<.72?${C('#2a5cff')}:h<.86?${C('#15b58c')}:${C('#ffe9b0')};
-  return vec4(c*(.16+k*.5+s*1.3)*smoothstep(.006,.012+w,lead),in_); }`, { transparent: true, depthWrite: false, side: THREE.DoubleSide }), 12, { aI: [1, (i) => [i]] }, -5);
-  // hundreds of candles floating in the air
-  const candles = points(520, `float a=s.x*TAU+uFlow*.02*(s.w-.4),r=2.+s.y*9.; p=vec3(cos(a)*r,2.6+s.z*5.5+sin(uTime*.8+s.w*30.)*.12+uKick*(.2+s.w*.5),sin(a)*r);
-  float f=.75+.25*sin(uTime*(9.+s.w*8.)+s.x*90.),h=struck(floor(s.w*40.),.25,6.); size=(.05+s.w*.035)*f*(1.+h*1.2); col=vec4(mix(${C('#ffb14a')},${C('#fff0c0')},h),.75*f+h*.4);`);
-  return { objects: [pipes(1), fire, candles], backdrop: [hall, windows, pipes(-1), floor] };
+vec4 shade(){
+  float a=atan(vP.z,vP.x),y=vP.y,x=(fract(a/TAU*${BAYS}.)-.5)*${(R * Math.PI * 2 / BAYS).toFixed(3)}; vec3 n=vec3(-normalize(vP.xz).x,0.,-normalize(vP.xz).y),l=sunDir();
+  vec3 c=${looks('#d8cdba', '#cdb79c', '#cfd0c4', '#b7a993')}; c*=.95+.07*noise(vec3(a*30.,y*.8,1.));
+  float top=y-10.4,d=top>0.?length(vec2(x,top)):abs(x); float rev=smoothstep(2.15,2.1,d)*step(3.7,y); // the wall is thick: you see its side around each window
+  float shadeSide=smoothstep(-.3,.3,x*(dot(l.xz,vec2(-sin(a),cos(a)))>0.?1.:-1.)); vec3 light=fill()+sunHue()*sunPower()*sunAt(vP*.997)*max(dot(n,l),0.)*step(0.,dot(n.xz,l.xz))+candle(vP);
+  light*=mix(1.,.55+.4*shadeSide,rev); // cornice, dado and half columns between the windows
+  float col=smoothstep(.5,.0,abs(abs(x)-5.16)); light*=1.+.12*col; float mould=smoothstep(.05,.0,abs(y-13.6))+smoothstep(.05,.0,abs(y-13.2))+smoothstep(.05,0.,abs(y-2.6)); light*=1.-mould*.4;
+  if(y<2.55){ c=${C('#6d4528')}*(.85+.3*noise(vec3(a*60.,y*1.2,3.))); light*=1.-.35*smoothstep(.06,.02,abs(fract(a/TAU*${BAYS * 4}.)-.5)*1.4); }
+  float g=glass(a,y,fwidth(y)); vec3 day=${looks('#f3f1e6', '#f3bd84', '#dbe3e1', '#1b2432')}*(1.+uKick*.2); return vec4(mix(c*light,day,g),1.); }`, { side: THREE.BackSide }), -9);
+  const roof = mesh(new THREE.SphereGeometry(27.5, 84, 12, 0, Math.PI * 2, 0, .99).translate(0, .9, 0), material(seen, `${hall}
+varying vec3 vP; vec4 shade(){ float a=atan(vP.z,vP.x),r=length(vP.xz); vec3 c=${looks('#d8cdba', '#cdb79c', '#cfd0c4', '#b7a993')}; float x=abs(fract(a/TAU*${BAYS}.)-.5)*r/${BAYS}.*TAU; // ribs meeting in a ring
+  float rib=smoothstep(.22,.2,min(.5*r/${BAYS}.*TAU-x,abs(r-3.))); float up=smoothstep(${R}.,4.,r); vec3 l=fill()*(1.05-up*.35)+candle(vP)*.6; return vec4(c*l*(1.+rib*.16)*(1.-.12*smoothstep(.34,.22,min(.5*r/${BAYS}.*TAU-x,abs(r-3.)))),1.); }`, { side: THREE.BackSide }), -9);
+  const floor = mesh(disc(0, R, 14, 84, 1), material(seen, `${hall}
+varying vec3 vP;
+vec4 shade(){ vec2 q=vP.xz*mat2(.7071,-.7071,.7071,.7071)/.92,i=floor(q),f=abs(fract(q)-.5); float r=length(vP.xz),w=fwidth(q.x)+fwidth(q.y); float odd=mod(i.x+i.y,2.),h=hash(vec3(i,3.));
+  vec3 c=mix(${C('#cfc4ad')},${C('#4a4742')},odd)*(.86+.2*h); c=mix(c,${C('#8a8377')},smoothstep(.3,1.2,w)); c*=1.-.45*smoothstep(.485-w,.5,max(f.x,f.y))*smoothstep(.6,.1,w);
+  vec3 l=fill()*(.7+.3*smoothstep(3.4,2.,r))+sunHue()*sunPower()*sunAt(vP)*max(sunDir().y,0.)*1.25+candle(vP); return vec4(c*l,1.); }`), -8);
+
+  const place = `
+attribute vec4 aS; // angle, distance, width, height
+float ring(){ return floor((aS.y-4.)/2.05+.5); }
+vec3 foot(){ float t=aS.x/TAU,k=ring(); // a full circle, two half circles, towers, two long rows
+  vec3 A=vec3(cos(aS.x)*aS.y,.35+k*.3,sin(aS.x)*aS.y); float side=t<.5?-1.:1.,z=fract(t*2.);
+  float b=(z-.5)*2.3+(side<0.?3.14159:0.); vec3 B=vec3(cos(b)*(aS.y+1.),.35+k*.3,sin(b)*(aS.y+1.));
+  float n=floor(t*6.),c=(n+.5)/6.*TAU,o=(fract(t*6.)-.5)*(1.7+k*.35); vec3 E=vec3(cos(c)*(5.2+k*1.5)-sin(c)*o,.35+k*.3,sin(c)*(5.2+k*1.5)+cos(c)*o); vec3 D=vec3(side*(3.5+k*1.55),.35+k*.3,(z-.5)*(22.+k*3.)-2.);
+  return pick(A,B,E,D); }
+float tall(out float hit){ float t=aS.x/TAU,u=looks(abs(fract(t+.25)*2.-1.),fract(t*2.),abs(fract(t*6.)*2.-1.),abs(fract(t*2.)*2.-1.)),k=hist(u*.94,ring()*.05);
+  hit=struck(floor(aS.x*31.+aS.y*7.),.3,4.4); float shape=looks(1.+.28*cos(u*3.14159),.6+u*.75,1.15-u*.5,.75+.35*cos(u*6.28)); return aS.w*shape*(.75+uMood*.25)*(1.-uBuild*.3)+k*(.6+aS.w*.22)+hit*(1.+aS.w*.34); }`;
+  const list = [];
+  [[40, 4.4, .17, 1.9], [46, 6.1, .235, 3.2], [50, 8.2, .32, 5], [54, 10.8, .4, 7.2]].forEach(([n, r, w, h], j) => { for (let i = 0; i < n; i++) list.push([((i + .25 + (j % 2) * .5) / n) * Math.PI * 2, r, w, h]); });
+  const at = { aS: [4, (i) => list[i]] };
+  const pipes = instanced(new THREE.CylinderGeometry(1, 1, 1, 18, 3).translate(0, .5, 0), material(`${place}
+varying vec3 vN,vP; varying vec4 vE; varying vec2 vF;
+void main(){ float hit,h=tall(hit); vec3 p=position,b=foot(); float j=floor(p.y*3.+.5); p.xz*=aS.z*(j<.5?.3:1.); p.y=j<.5?0.:j<1.5?.62:j<2.5?.66:max(h,.75);
+  vN=normal; if(j<1.5&&normal.y<.5) vN.y=-.3; vE=vec4(p.y,h,hit,aS.z); vP=p+b; vF=-normalize(b.xz*vec2(1.,1.-uLooks.w)+1e-4); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`, `${hall}
+varying vec3 vN,vP; varying vec4 vE; varying vec2 vF;
+vec4 shade(){ vec3 n=normalize(vN),l=sunDir(); float y=vE.x; if(n.y>.9) return vec4(.03,.028,.025,1.);
+  // old tin: dull, cloudy, a little darker towards its edges. The room lights it from the window side
+  vec3 c=mix(${C('#8e8f8b')},${C('#b8b7af')},noise(vec3(vP.xz*2.+vE.w*50.,y*.9))); vec3 v=normalize(cameraPosition-vP);
+  float room=.42+.75*smoothstep(-.9,.8,dot(n.xz,normalize(vec2(-.6,.8)))),rim=dot(n,v); vec3 light=fill()*room*1.25+sunHue()*sunPower()*sunAt(vP)*max(dot(n,l),0.)*1.1+candle(vP)*(.8+.9*max(dot(n.xz,vF),0.)); light*=.62+.38*smoothstep(0.,.55,rim);
+  // the mouth: a dark slit, and above it a pointed lip in worn gold leaf
+  float a=acos(clamp(dot(normalize(n.xz),normalize(vF)),-1.,1.))/.7,m=y-.74,w=fwidth(y)+.003; float lip=smoothstep(-w,w,(1.-a)*.62-m)*smoothstep(-w,w,m),slit=smoothstep(-w,w,.09-m)*smoothstep(-w,w,m)*step(a,.93);
+  c=mix(c,mix(${C('#a97c2f')},${C('#e6c068')},noise(vec3(vP*9.))*.6+vE.z*.6),lip); light+=lip*vE.z*.5; c=mix(c,vec3(.02),slit); light+=${C('#ffe2a8')}*vE.z*.55; // a pipe that sounds catches the light
+  c*=1.-.35*smoothstep(.02,.0,abs(vE.y-y-.12)); return vec4(c*light,1.); }`), list.length, at);
+  // Oak: the chest under every pipe
+  const chests = instanced(new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0), material(`${place}
+varying vec3 vN,vP,vO; void main(){ vec3 b=foot(),f=vec3(normalize(b.xz+1e-4),0.); float row=uLooks.w; vec2 o=normalize(mix(f.xy,vec2(sign(b.x),0.),row)),s=vec2(o.y,-o.x); vO=position; float w=looks(TAU*aS.y/(40.+ring()*4.6)*1.04,.52+ring()*.12,.34+ring()*.07,1.2);
+  vP=vec3(b.x,0.,b.z)+vec3(s.x,0.,s.y)*position.x*w+vec3(o.x,0.,o.y)*position.z*(aS.z*2.+.5); vP.y=position.y*b.y; vN=vec3(s.x*normal.x+o.x*normal.z,normal.y,s.y*normal.x+o.y*normal.z); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`, `${hall}
+varying vec3 vN,vP,vO; vec4 shade(){ vec3 n=normalize(vN); float g=noise(vec3(vP.xz*3.,vP.y*22.)); vec3 c=mix(${C('#5e3a20')},${C('#94633a')},g); vec3 l=fill()*(.6+.5*n.y)+sunHue()*sunPower()*sunAt(vP)*max(dot(n,sunDir()),0.)+candle(vP)*.7; return vec4(c*l*1.15,1.); }`), list.length, at);
+
+  // Dust where the sun is, and candles for the night look
+  const dust = points(500, `float a=s.x*TAU+uTime*.01; p=vec3(cos(a)*(1.5+s.y*7.),mod(s.z*7.+uFlow*.05*(s.w-.3),7.),sin(a)*(1.5+s.y*7.)); p+=normalize(p-vec3(0.,1.,0.))*uKick*.12; size=.008+s.w*.008; col=vec4(${C('#fff3dc')},sunAt(p)*looks(.8,.8,.3,0.));`, { add: false, plain: true, decl: hall });
+  const candles = instanced(new THREE.PlaneGeometry(1, 1), material(`
+attribute vec4 aS; varying vec2 vU; varying float vH;
+void main(){ vH=struck(floor(aS.w*50.),.3,5.); vec3 c=vec3(cos(aS.x)*aS.y,aS.z,sin(aS.x)*aS.y); vec4 mv=viewMatrix*vec4(c,1.); vU=position.xy*2.; mv.x+=position.x*.09; mv.y+=position.y*.62; if(uLooks.w<.5) mv.y-=500.; gl_Position=projectionMatrix*mv; }`, `
+varying vec2 vU; varying float vH;
+vec4 shade(){ float y=vU.y; if(y<.25){ if(abs(vU.x)>.42) discard; return vec4(${C('#d9cbb0')}*mix(.35,1.1,smoothstep(-1.,.25,y))*(1.-abs(vU.x)*.5),1.); }
+  float t=(y-.27)/(.42+vH*.3),w=.42*sqrt(max(t,0.))*(1.-t)*1.9,x=abs(vU.x+sin(uTime*7.+t*3.)*.06*t); if(t<0.||x>w) discard; return vec4(mix(${C('#fff2c4')},${C('#f79a34')},smoothstep(.2,1.,t+x)),1.); }`), 120,
+  { aS: [4, (i) => { const k = i % 4, r = [3.3, 5.3, 7.2, 9.6][k]; return [(i / 120) * Math.PI * 2 + rand(.03), r, .31 + k * .02, rand()]; }] });
+  return { objects: [chests, pipes, dust, candles], backdrop: [wall, roof, floor] };
 }

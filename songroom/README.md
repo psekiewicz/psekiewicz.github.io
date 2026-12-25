@@ -5,12 +5,11 @@ Plain HTML and JavaScript with no build step. Needs HTTPS (GitHub Pages is fine)
 
 - `js/audio.js`: queue, playback and analysis (64 bands, automatic gain, beats). Songs never leave the device.
 - `js/listen.js`: reads a whole song ahead of time: beats, bars, sections, which sections match, builds and drops. Runs in a worker.
-- `js/conductor.js`: turns that into cues: four looks, mood, build, drop, and a guest effect every few bars.
-- `js/guests.js`: the guest effects, shared by all themes.
+- `js/conductor.js`: turns that into cues: four looks, mood, build, drop, and a visitor every few bars (birds, a whale, a comet).
 - `js/lyrics.js`: reads `.lrc` and [`.lyricsfile.yaml`](https://github.com/tranxuanthang/lyricsfile) 1.0. Lyrics pair with the song of the same file name, then by title; a single lyrics file on its own goes to the song that is playing.
 - `js/words.js`: draws the lyrics in the scene, one piece of type per word.
 - `js/quality.js`: sharpness, detail and frame rate. Auto measures the frame rate and lowers them until movement is smooth.
-- `js/kit.js`: the shared uniforms and GLSL helpers (`spec`, `hist`, `waves`, and for single hits `struck`, `shock`) every theme reads.
+- `js/kit.js`: the shared uniforms and GLSL helpers (`spec`, `hist`, `waves`, for single hits `struck`, `shock`, and `looks` for a colour in each of the four looks) every theme reads.
 - `js/paint.js` and `js/themes/`: one file per theme.
 - `js/themes.js`: the list of themes, with their names and colours. To add one, write a function that returns `{ objects, backdrop }` and list it in `THEMES`.
 - `js/panel.js`: the control panel inside the headset.
