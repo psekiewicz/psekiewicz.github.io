@@ -3,7 +3,6 @@ import { THEMES } from './themes.js';
 import { Player } from './audio.js';
 import { Panel } from './panel.js';
 import { Conductor } from './conductor.js';
-import { guests } from './guests.js';
 import { Words } from './words.js';
 import { Quality } from './quality.js';
 
@@ -55,7 +54,7 @@ function build(theme) {
     world.group.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
   }
   const { objects, backdrop, update } = theme.build();
-  const group = new THREE.Group().add(...backdrop, ...objects, guests(...theme.guests));
+  const group = new THREE.Group().add(...backdrop, ...objects);
   world = { group, backdrop, update };
   words.colour(theme.lyrics);
   for (const h of hands) { h.beam.material.color.set(theme.ui[2]); h.dot.material.color.set(theme.ui[1]); }
@@ -290,7 +289,6 @@ renderer.setAnimationLoop((now, frame) => {
   const cue = conductor.update(dt);
   world.update?.(dt, cue);
   words.update(dt, conductor.t, player.loaded === player.track ? player.track.lyrics : null, camera, (t) => conductor.loudness(t), panel.mesh.visible);
-  { const w = U.uLooks.value, h = app.theme.hues; U.uTurn.value = next ? U.uTurn.value : w.x * h[0] + w.y * h[1] + w.z * h[2] + w.w * h[3]; }
 
   const xr = renderer.xr.isPresenting;
   if (xr) {

@@ -35,7 +35,7 @@ vec4 shade(){
   vec4 x=texture2D(uTex,vU); float a=x.a*vL.x; if(a<.01) discard; // red: the letters, the rest: their outline
   vec3 c=mix(mix(uEdge,uFill,vL.y),uHot,vL.z);
   return vec4(mix(uEdge,c,smoothstep(.3,.7,x.r)),a);
-}`, { uniforms: { ...shared, ...this.own, uTurn: { value: 0 } }, transparent: true, depthTest: false, depthWrite: false }), 80);
+}`, { uniforms: { ...shared, ...this.own }, transparent: true, depthTest: false, depthWrite: false }), 80);
     this.mesh.visible = false;
     this.line = null;
   }
