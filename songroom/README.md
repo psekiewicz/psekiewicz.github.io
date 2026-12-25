@@ -1,0 +1,13 @@
+# Songroom
+
+A VR music visualizer for Meta Quest that runs in the browser. Import a song, pick a theme, stand inside it.
+Plain HTML and JavaScript with no build step. Needs HTTPS (GitHub Pages is fine) or `localhost` for VR.
+
+- `js/audio.js`: queue, playback and analysis (64 bands, automatic gain, beats). Songs never leave the device.
+- `js/kit.js`: the shared uniforms and GLSL helpers (`spec`, `hist`, `waves`) every theme reads.
+- `js/themes.js`: the six themes. To add one, write a `build()` that returns `{ objects, backdrop }` and list it in `THEMES`.
+- `js/panel.js`: the control panel inside the headset.
+- `js/main.js`: page, renderer, WebXR session and controllers.
+- `vendor/`: three.js r188, minified with esbuild (MIT). `fonts/`: Anybody (OFL).
+
+In the headset: trigger or pinch opens the panel, thumbstick left/right changes theme, A or X plays and pauses, B or Y toggles the panel.
