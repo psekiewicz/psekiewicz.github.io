@@ -25,7 +25,7 @@ export class Panel {
       { id: 'play', x: 264, y: 200, w: 280, h: 84, label: () => (p.playing ? 'Pause' : 'Play'), solid: true, run: () => p.toggle() },
       { id: 'next', x: 560, y: 200, w: 200, h: 84, label: () => 'Next', run: () => p.go(1) },
       { id: 'exit', x: 936, y: 200, w: 216, h: 84, label: () => 'Leave VR', run: () => app.exit() },
-      ...THEMES.map((t, i) => ({ id: t.id, theme: t, x: 48 + (i % 3) * 374, y: 320 + Math.floor(i / 3) * 138, w: 356, h: 122, label: () => t.name, run: () => app.setTheme(t.id) })),
+      ...THEMES.map((t, i) => ({ id: t.id, theme: t, x: 48 + (i % 4) * 279, y: 320 + Math.floor(i / 4) * 138, w: 267, h: 122, label: () => t.name, run: () => app.setTheme(t.id) })),
       ...[['Calm', .5], ['Normal', 1], ['Wild', 1.6]].map(([l, v], i) => ({ id: l, x: 48 + i * 200, y: 616, w: 184, h: 76, label: () => l, on: () => p.intensity === v, run: () => app.setIntensity(v) })),
     ];
   }
@@ -101,7 +101,7 @@ export class Panel {
         if (hot && active) { g.lineWidth = 6; g.strokeStyle = ink; g.stroke(); }
         g.fillStyle = active ? on : ink;
       }
-      this.text(b.label(), b.x + b.w / 2, b.y + b.h / 2 + 2, b.theme ? 42 : 32, { weight: active ? 800 : 600, stretch: b.theme && active ? 'expanded' : 'normal', max: b.w - 24 });
+      this.text(b.label(), b.x + b.w / 2, b.y + b.h / 2 + 2, b.theme ? 34 : 32, { weight: active ? 800 : 600, stretch: b.theme && active ? 'expanded' : 'normal', max: b.w - 24 });
     }
     g.textAlign = 'left'; g.fillStyle = ink;
     this.text('Pull the trigger or pinch anywhere to open or close this panel.', 48, 744, 28, { weight: 500 });

@@ -49,9 +49,10 @@ function build(theme) {
     scene.remove(world.group);
     world.group.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
   }
-  const { objects, backdrop } = theme.build();
+  const { objects, backdrop, update } = theme.build();
   const group = new THREE.Group().add(...backdrop, ...objects);
-  world = { group, backdrop };
+  world = { group, backdrop, update };
+  for (const h of hands) { h.beam.material.color.set(theme.ui[2]); h.dot.material.color.set(theme.ui[1]); }
   for (const o of backdrop) o.visible = !seeThrough;
   scene.add(group);
 }
@@ -70,7 +71,6 @@ const app = {
   setIntensity(v) { player.intensity = v; store.set('intensity', v); paint(); },
   exit() { renderer.xr.getSession()?.end(); },
 };
-build(app.theme);
 
 /* ---------- page ---------- */
 for (const t of THEMES) {
@@ -210,11 +210,14 @@ $('room').addEventListener('click', () => enter('immersive-ar'));
   $('xr-note').textContent = 'No headset found here. Open this page in the Browser app on your Quest to step inside. This preview works on any screen.';
 })();
 
+build(app.theme);
+
 /* ---------- frame ---------- */
 let last = 0, slow = 0;
 renderer.setAnimationLoop((now) => {
   const dt = Math.min(.1, Math.max(0, (now - last) / 1000)); last = now;
   player.update(dt);
+  world.update?.(dt);
 
   const xr = renderer.xr.isPresenting;
   if (xr) {

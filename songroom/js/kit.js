@@ -2,7 +2,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 
 export const BANDS = 64;
-export const HISTORY = 128;
+export const HISTORY = 512; // rows, 42 a second
 
 const tex = (w, h) => {
   const t = new THREE.DataTexture(new Uint8Array(w * h), w, h, THREE.RedFormat);
@@ -34,7 +34,7 @@ uniform sampler2D uSpec,uHist;
 #define TAU 6.2831853
 float spec(float x){ return texture2D(uSpec, vec2(clamp(x,.008,.992),.5)).r; }
 // a: age of the sound, 0 = now, 1 = about three seconds ago
-float hist(float x,float a){ return texture2D(uHist, vec2(clamp(x,.008,.992),(clamp(a*126.-uHistF,0.,126.)+.5)/128.)).r; }
+float hist(float x,float a){ return texture2D(uHist, vec2(clamp(x,.008,.992),(clamp(a*126.-uHistF,0.,510.)+.5)/512.)).r; }
 float hash(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.x+p.y)*p.z); }
 float noise(vec3 p){
   vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);

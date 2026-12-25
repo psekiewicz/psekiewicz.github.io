@@ -1,5 +1,6 @@
-// Six places to stand. Each build() returns { objects, backdrop }.
+// Places to stand. Each build() returns { objects, backdrop }.
 // `backdrop` (sky, ground) is hidden when the theme plays in the viewer's own room.
+import paint from './paint.js';
 import { THREE, C, material, mesh, instanced, points, dome, disc, strips, rand, rnd4 } from './kit.js';
 
 /* ---------- Reef: jellyfish that breathe with one band each ---------- */
@@ -399,6 +400,7 @@ varying vec3 vP; vec4 shade(){ float r=length(vP.xz); return vec4(${C('#120a3a')
 
 // ui: panel, ink, accent, text on accent
 export const THEMES = [
+  { id: 'paint', name: 'Wet paint', blurb: 'A white void the song fills with stripes. Every beat throws a splat.', ui: ['#1230d8', '#ffffff', '#ffd21f', '#101a5c'], build: paint },
   { id: 'reef', name: 'Reef', blurb: 'Jellyfish drift around you, each one pulsing to its own note.', ui: ['#06344f', '#e6fbf7', '#ff7fa6', '#2b0214'], build: reef },
   { id: 'northlight', name: 'Northlight', blurb: 'The song rolls away from you through the snow, under an aurora.', ui: ['#0f1f45', '#e9f3ff', '#43eaa6', '#02231a'], build: northlight },
   { id: 'organ', name: 'Pipe organ', blurb: 'A round hall of brass pipes that rise with the music.', ui: ['#4a0f1c', '#ffeed2', '#f0b04a', '#2a0a05'], build: organ },
