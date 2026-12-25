@@ -1,5 +1,6 @@
 // Playback queue and music analysis. Writes its results into the shared uniforms.
 import { U, BANDS, HISTORY } from './kit.js';
+import { isLyrics, baseName, readLyrics, matchSong } from './lyrics.js';
 
 const clamp = (v) => Math.min(1, Math.max(0, v));
 const STEP = 1 / 42; // seconds between history rows
@@ -51,16 +52,36 @@ export class Player extends EventTarget {
     if (this.ctx.state !== 'running') this.ctx.resume();
   }
 
-  add(files) {
-    const songs = [...files].filter((f) => /^(audio|video)\//.test(f.type) || /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|webm|mp4)$/i.test(f.name));
-    if (!songs.length) {
-      this.error = 'That isn’t an audio file. Try an MP3, M4A, WAV, OGG or FLAC file.';
+  async add(files) {
+    this.error = '';
+    const all = [...files], sheets = all.filter((f) => isLyrics(f.name));
+    const songs = all.filter((f) => !isLyrics(f.name) && (/^(audio|video)\//.test(f.type) || /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|webm|mp4)$/i.test(f.name)));
+    if (!songs.length && !sheets.length) {
+      this.error = 'That isn’t a song or a lyrics file. Try MP3, M4A, WAV, OGG or FLAC for songs, and .lrc or .lyricsfile.yaml for lyrics.';
       this.changed();
       return;
     }
-    const first = this.queue.length;
-    for (const f of songs) this.queue.push({ name: f.name.replace(/\.[^.]+$/, '').replace(/_/g, ' '), file: f });
-    this.play(first);
+    const added = songs.map((f) => ({ name: baseName(f.name).replace(/_/g, ' '), file: f }));
+    if (added.length) {
+      this.queue.push(...added);
+      this.play(this.queue.length - added.length);
+    }
+    const current = this.track, failed = [];
+    for (const f of sheets) {
+      try {
+        const lyrics = await readLyrics(f);
+        const song = matchSong(f, lyrics, added) || matchSong(f, lyrics, this.queue)
+          || (added.length === 1 && sheets.length === 1 && added[0]) // one of each: they belong together
+          || (!added.length && sheets.length === 1 && current); // lyrics on their own: for the song that is on
+        if (!song) { failed.push(`No song here matches “${f.name}”. Give both files the same name, or play the song and then import its lyrics.`); continue; }
+        song.lyrics = lyrics;
+        this.dispatchEvent(new CustomEvent('lyrics', { detail: lyrics }));
+      } catch (e) {
+        failed.push(`“${f.name}” can’t be used: ${e.name === 'NotReadableError' ? 'the file can’t be read' : e.message}.`);
+      }
+    }
+    if (failed.length) this.error = failed.join(' ');
+    this.changed();
   }
 
   async play(index = this.index) {

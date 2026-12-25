@@ -232,7 +232,8 @@ export function analyse(x, rate) {
     if (i && s.look === sections[i - 1].look) s.look = (s.look + 1 + (i % 2)) % 4;
     if (!i) return;
     const before = mean(energy, Math.max(0, s.from - 4), s.from), after = mean(energy, s.from, Math.min(bars, s.from + 4));
-    if (after - before > .28 && after > .68) {
+    const rise = after - before;
+    if ((rise > .28 && after > .6) || (rise > .2 && after > .78)) {
       s.drop = true;
       const lead = Math.min(8, Math.max(2, s.from - sections[i - 1].from));
       s.build = T[phase + (s.from - lead) * meter];

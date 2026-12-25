@@ -52,14 +52,13 @@ export class Conductor {
 
     const map = this.follow ? this.map : null;
     p.grid = !!map; // the map's beats replace the live beat detector
+    // the media clock moves in steps, so run our own and pull it back in line
+    const now = p.el.currentTime, off = now - this.t - dt, jumped = !p.playing || Math.abs(off) > .25;
+    this.t = jumped ? now : this.t + dt + off * ease(3, dt);
     let mood = .6, build = 0;
     if (!this.follow) this.look = 0;
     else if (p.playing) {
       if (map) {
-        // the media clock moves in steps, so run our own and pull it back in line
-        const now = p.el.currentTime, off = now - this.t - dt;
-        const jumped = Math.abs(off) > .25;
-        this.t = jumped ? now : this.t + dt + off * ease(3, dt);
         ({ mood, build } = this.read(map, jumped, cue));
       } else if (p.sinceBeat === 0) {
         // no map: count the beats we hear, so things still change
@@ -86,6 +85,12 @@ export class Conductor {
     U.uBuild.value += (build - U.uBuild.value) * ease(build < U.uBuild.value ? 7 : 2.5, dt);
     U.uRise.value += dt * U.uBuild.value * (.8 + U.uBuild.value * 5);
     return cue;
+  }
+
+  // How loud the song is at a given moment, 0..1
+  loudness(t) {
+    const m = this.map;
+    return m ? (m.sections.findLast((s) => s.start <= t + .3) ?? m.sections[0]).energy : .6;
   }
 
   read(map, jumped, cue) {

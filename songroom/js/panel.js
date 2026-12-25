@@ -26,8 +26,9 @@ export class Panel {
       { id: 'next', x: 560, y: 200, w: 200, h: 84, label: () => 'Next', run: () => p.go(1) },
       { id: 'exit', x: 936, y: 200, w: 216, h: 84, label: () => 'Leave VR', run: () => app.exit() },
       ...THEMES.map((t, i) => ({ id: t.id, theme: t, x: 48 + (i % 4) * 279, y: 320 + Math.floor(i / 4) * 138, w: 267, h: 122, label: () => t.name, run: () => app.setTheme(t.id) })),
-      ...[['Calm', .5], ['Normal', 1], ['Wild', 1.6]].map(([l, v], i) => ({ id: l, x: 48 + i * 200, y: 616, w: 184, h: 76, label: () => l, on: () => p.intensity === v, run: () => app.setIntensity(v) })),
-      { id: 'follow', x: 768, y: 616, w: 384, h: 76, label: () => `Follow the song: ${app.conductor.follow ? 'on' : 'off'}`, on: () => app.conductor.follow, run: () => app.setFollow(!app.conductor.follow) },
+      ...[['Calm', .5], ['Normal', 1], ['Wild', 1.6]].map(([l, v], i) => ({ id: l, x: 48 + i * 158, y: 616, w: 150, h: 76, label: () => l, on: () => p.intensity === v, run: () => app.setIntensity(v) })),
+      { id: 'follow', x: 528, y: 616, w: 360, h: 76, label: () => `Follow song: ${app.conductor.follow ? 'on' : 'off'}`, on: () => app.conductor.follow, run: () => app.setFollow(!app.conductor.follow) },
+      { id: 'lyrics', x: 904, y: 616, w: 248, h: 76, label: () => (p.track.lyrics ? `Lyrics: ${app.words.show ? 'on' : 'off'}` : 'No lyrics'), on: () => app.words.show && !!p.track.lyrics, run: () => app.setLyrics(!app.words.show) },
     ];
   }
 
@@ -62,7 +63,7 @@ export class Panel {
     if (this.idle > 10) { this.hide(); return; }
     this.hover = new Set(hits.map((h) => h.button?.id).filter(Boolean)); // both hands can point
     const p = this.app.player;
-    const key = [...this.hover, p.index, p.queue.length, p.playing, p.error, p.intensity, this.app.conductor.follow, this.app.conductor.map?.bpm, this.app.theme.id, Math.floor(p.el.currentTime), p.el.duration].join();
+    const key = [...this.hover, p.index, p.queue.length, p.playing, p.error, p.intensity, this.app.conductor.follow, this.app.words.show, !!p.track.lyrics, this.app.conductor.map?.bpm, this.app.theme.id, Math.floor(p.el.currentTime), p.el.duration].join();
     if (key !== this.drawn) { this.drawn = key; this.draw(); }
   }
 
@@ -105,7 +106,7 @@ export class Panel {
         if (hot && active) { g.lineWidth = 6; g.strokeStyle = ink; g.stroke(); }
         g.fillStyle = active ? on : ink;
       }
-      this.text(b.label(), b.x + b.w / 2, b.y + b.h / 2 + 2, b.theme ? 34 : 32, { weight: active ? 800 : 600, stretch: b.theme && active ? 'expanded' : 'normal', max: b.w - 24 });
+      this.text(b.label(), b.x + b.w / 2, b.y + b.h / 2 + 2, b.theme ? 34 : b.y === 616 ? 27 : 32, { weight: active ? 800 : 600, stretch: b.theme && active ? 'expanded' : 'normal', max: b.w - 24 });
     }
     g.textAlign = 'left'; g.fillStyle = ink;
     this.text('Pull the trigger or pinch anywhere to open or close this panel.', 48, 744, 28, { weight: 500 });
