@@ -10,9 +10,9 @@ Plain HTML and JavaScript with no build step. Needs HTTPS (GitHub Pages is fine)
 - `js/lyrics.js`: reads `.lrc` and [`.lyricsfile.yaml`](https://github.com/tranxuanthang/lyricsfile) 1.0. Lyrics pair with the song of the same file name, then by title; a single lyrics file on its own goes to the song that is playing.
 - `js/words.js`: draws the lyrics in the scene, one piece of type per word.
 - `js/quality.js`: sharpness, detail and frame rate. Auto measures the frame rate and lowers them until movement is smooth.
-- `js/kit.js`: the shared uniforms and GLSL helpers (`spec`, `hist`, `waves`) every theme reads.
-- `js/paint.js`: the Wet paint theme.
-- `js/themes.js`: the other themes and the list of all of them. To add one, write a `build()` that returns `{ objects, backdrop }` and list it in `THEMES`.
+- `js/kit.js`: the shared uniforms and GLSL helpers (`spec`, `hist`, `waves`, and for single hits `struck`, `shock`) every theme reads.
+- `js/paint.js` and `js/themes/`: one file per theme.
+- `js/themes.js`: the list of themes, with their names and colours. To add one, write a function that returns `{ objects, backdrop }` and list it in `THEMES`.
 - `js/panel.js`: the control panel inside the headset.
 - `js/main.js`: page, renderer, WebXR session and controllers.
 - `vendor/`: three.js r188, minified with esbuild (MIT), and js-yaml 5.6 (MIT), loaded only for YAML lyrics. `fonts/`: Anybody (OFL).

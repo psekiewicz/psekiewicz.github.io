@@ -1,7 +1,7 @@
 // Wet paint: a white void where the song is painted around you.
 // Each brush stroke records one band. Its thickness at any point is how loud that band was when the brush
-// passed, so the paint hanging in the air is the last five seconds of the song. Every hit makes the wet paint jump.
-import { THREE, U, C, material, mesh, instanced, dome, strips, rand, scatter } from './kit.js';
+// passed, so the paint hanging in the air is the last five seconds of the song. Every hit makes the wet paint jump, in the air and in the puddles around you.
+import { THREE, U, C, material, mesh, instanced, dome, disc, strips, rand, scatter } from './kit.js';
 
 const SPEED = 5.2, SECONDS = 5, SEGS = 300;
 const STRIPES = 9;
@@ -86,7 +86,7 @@ float girth(float u){
   float k=0.; for(int i=-3;i<4;i++){ float o=float(i); k+=past(aB.x,max(age+o*.028+.01,0.))*(4.-abs(o)); } k/=16.; // paint has no sharp corners
  
   float front=exp(-pow((age-uHit.x*3.2)*3.5,2.))*uHit.y*exp(-uHit.x*2.); // a bulge racing back from the tip
-  return aB.w*(.16+k*1.25+front*.5)*(1.+uKick*.8)*(.6+uMood*.55)*(1.-uBuild*.45)*sqrt(clamp(age*6.,0.02,1.))*smoothstep(${SECONDS}.,${SECONDS - 1.8},age);
+  return aB.w*(.16+k*1.25+front*.5)*(1.+uKick*.8)*(.6+uMood*.55)*(1.-uLooks.z*.3)*(1.-uBuild*.45)*sqrt(clamp(age*6.,0.02,1.))*smoothstep(${SECONDS}.,${SECONDS - 1.8},age);
 }
 void frame(float u,out vec3 p,out vec3 T,out vec3 W,out vec3 N){
   p=curve(u); T=normalize(curve(u+.04)-curve(u-.04));
@@ -227,7 +227,9 @@ varying vec4 vS;
 void main(){
   float u=at(position.y),g=girth(u); vec3 p=curve(u),T=curve(u+.05)-curve(u-.05);
   float y=p.y; vec2 n=normalize(vec2(T.z,-T.x)+1e-4);
-  p.xz+=n*position.x*(g*1.3+y*.1); p.y=.004;
+  // never wider than the turn it follows, or the shadow folds over itself
+  vec2 d=p.xz-curve(u-.08).xz,e=curve(u+.08).xz-p.xz; float bend=length(normalize(e+1e-5)-normalize(d+1e-5)),room=(length(d)+length(e))*.45/max(bend,1e-3);
+  p.xz+=n*position.x*min(g*1.3+y*.1,room); p.y=.004;
   vS=vec4(position.x,aB.y,.5*min(1.,g*9.)/(1.+y*.55)*smoothstep(0.,.05,position.y)*smoothstep(1.,.85,position.y),0.);
   gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
 }`, shadowFs, flat), STROKES.length, strokeAttrs, 1);
@@ -332,12 +334,44 @@ varying vec3 vN,vP; varying float vC;
 vec4 shade(){ return vec4(wet(normalize(vN),normalize(cameraPosition-vP),pal(vC)),1.); }`, { uniforms: { uPal: paints } }), 110,
   { aS: [4, () => [rand(Math.PI * 2), 1.1 + rand() ** 1.5 * 5, rand(.4, 4), rand()]] }));
 
+  // Puddles that behave like paint on a loudspeaker: each hit throws up spikes that stretch, bead and fall back
+  const POOLS = [[-.55, 4.2, 1.1], [.5, 3.6, .9], [1.35, 4.6, 1.2], [-1.45, 3.7, .95], [2.3, 4.1, 1.05], [-2.4, 4.8, 1.25], [0, 7.4, 1.7], [3.1, 6, 1.4]], SPIKES = 26;
+  const pool = `${palette}
+attribute vec4 aS; attribute vec2 aB; // angle, distance, size, number / spike, random
+vec3 spot(){ return vec3(sin(aS.x)*aS.y,0.,-cos(aS.x)*aS.y); }
+float jump(){ return struck(aS.w*3.+floor(aB.y*3.),.45,3.6)*(.35+.65*uMood)+uKick*.16; }
+`;
+  const poolAttrs = (n) => ({ aS: [4, (i) => [...POOLS[Math.floor(i / n)], Math.floor(i / n)]], aB: [2, (i) => [i % n, rand()]] });
+  const spikes = scatter(instanced(tube(11, 6), material(`${pool}
+varying vec3 vN,vP; varying float vC;
+void main(){
+  float t=position.z,h=aB.y,q=fract(h*17.),n=(aB.x+h)*2.39996,far=sqrt((aB.x+.5)/${SPIKES}.)*.62*aS.z,j=jump();
+  float len=j*(1.-far/aS.z*.75)*(.8+q*2.1)*aS.z+.015; vec2 d=vec2(cos(n),sin(n));
+  // thick at the foot, thin in the middle, a bead at the tip
+  float rad=aS.z*(.022+q*.026)*(.32+1.5*pow(1.-t,5.)+(.5+q*.5)*exp(-pow((t-.9)*8.,2.)))*sqrt(max(1.-pow(t,16.),0.))*min(1.,.35+j*1.6);
+  vec3 p=spot()+vec3(d.x*far,.01+t*len,d.y*far); p.xz+=d*t*t*len*(.18+q*.35)+vec2(sin(t*9.-uTime*13.+h*30.),cos(t*8.-uTime*12.+h*20.))*.035*t*len;
+  p+=vec3(position.x*rad,0.,position.y*rad); vN=vec3(position.x,mix(.25,-.5,t)+smoothstep(.9,1.,t)*1.8,position.y); vP=p; vC=aS.w+step(.72,fract(h*7.))*4.;
+  gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+}`, `${wet}
+varying vec3 vN,vP; varying float vC;
+vec4 shade(){ return vec4(wet(normalize(vN),normalize(cameraPosition-vP),pal(vC)),1.); }`, solid), POOLS.length * SPIKES, poolAttrs(SPIKES)));
+  const puddles = instanced(disc(0, 1, 9, 48, 1), material(`${pool}
+varying vec3 vN,vP; varying float vC;
+float high(vec2 q){ float r=length(q),a=atan(q.y,q.x+1e-5); return .05*sqrt(max(1.-r*r,0.))+uKick*.09*(1.-r)*cos(r*15.-uHit.x*22.)*cos(a*5.+aS.w); }
+void main(){
+  vec2 q=position.xz; float a=atan(q.y,q.x+1e-5),R=aS.z*(.82+.1*sin(a*3.+aS.w*2.)+.07*sin(a*5.-aS.w)+uKick*.06);
+  float h=high(q),e=.04; vN=normalize(vec3((high(q-vec2(e,0.))-high(q+vec2(e,0.)))/(2.*e),aS.z,(high(q-vec2(0.,e))-high(q+vec2(0.,e)))/(2.*e))); 
+  vN=normalize(vN+vec3(q.x,0.,q.y)*pow(length(q),6.)*1.6); vP=spot()+vec3(q.x*R,.008+h,q.y*R); vC=aS.w; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);
+}`, `${wet}
+varying vec3 vN,vP; varying float vC;
+vec4 shade(){ return vec4(wet(normalize(vN),normalize(cameraPosition-vP),pal(vC)),1.); }`, solid), POOLS.length, poolAttrs(1));
+
   // Slightly under full white: easier on the eyes in a headset, and highlights can still outshine it
   const nothing = dome(`c=mix(${C('#f4f4f3')},${C('#e6e9ee')},smoothstep(.15,1.,abs(d.y)));`);
 
   let next = 0;
   return {
-    objects: [strokes, drips, band, shadows, bandShadow, splats, drops, pours, beads],
+    objects: [strokes, drips, band, shadows, bandShadow, splats, puddles, spikes, drops, pours, beads],
     backdrop: [nothing],
     update(dt, cue) {
       S.uPour.value += dt;
