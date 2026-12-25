@@ -41,20 +41,28 @@ fieldset { border: 0; padding: 0; min-width: 0; }
 
 /* The chosen name is set wide, and its width follows the bass. */
 #themes label { display: block; cursor: pointer; overflow: hidden; }
-#themes input, #intensity input { position: absolute; opacity: 0; pointer-events: none; }
+#themes input, .choices input { position: absolute; opacity: 0; pointer-events: none; }
 #themes span { display: block; padding: 4px 0; font-size: 27px; line-height: 1.1; font-weight: 420; font-stretch: 62%; white-space: nowrap; transition: font-weight .25s; }
 #themes label:hover span { font-weight: 700; }
 #themes input:checked + span { font-weight: 850; font-stretch: var(--stretch); color: var(--accent); }
 #themes input:focus-visible + span { outline: 3px solid var(--ink); outline-offset: -3px; }
 #blurb { margin: 4px 0 8px; min-height: 2.8em; max-width: 34ch; }
 
-#intensity div, #intensity { display: flex; flex-wrap: wrap; gap: 0 22px; }
-#intensity legend { float: left; width: 100%; margin: 0; }
-#intensity label { cursor: pointer; }
-#intensity span { display: block; padding: 11px 0; border-bottom: 3px solid transparent; }
-#intensity label:hover span { border-color: color-mix(in srgb, var(--ink) 40%, transparent); }
-#intensity input:checked + span { font-weight: 750; border-color: var(--accent); }
-#intensity input:focus-visible + span { outline: 3px solid var(--ink); }
+.choices { display: flex; flex-wrap: wrap; gap: 0 22px; }
+.choices legend { float: left; width: 100%; margin: 0; }
+.choices label { cursor: pointer; }
+.choices span { display: block; padding: 11px 0; border-bottom: 3px solid transparent; }
+.choices label:hover span { border-color: color-mix(in srgb, var(--ink) 40%, transparent); }
+.choices input:checked + span { font-weight: 750; border-color: var(--accent); }
+.choices input:focus-visible + span { outline: 3px solid var(--ink); }
+
+#quality { margin-top: 8px; }
+#custom { display: grid; grid-template-columns: auto 1fr auto; gap: 0 14px; align-items: center; margin: 4px 0; }
+#custom input { width: 100%; height: 40px; accent-color: var(--accent); cursor: pointer; }
+#custom output { text-align: right; font-variant-numeric: tabular-nums; }
+#custom label[for=rate] { grid-column: 1 / 3; }
+#custom select { min-height: 44px; padding: 0 12px; font: inherit; color: var(--ink); background: var(--panel); border: 2px solid var(--ink); border-radius: 8px; }
+.small { font-size: 15px; line-height: 1.3; font-variant-numeric: tabular-nums; }
 
 #enter { padding: 10px 28px 18px; display: grid; gap: 8px; }
 #enter button { border-radius: 8px; font-weight: 800; font-size: 19px; }

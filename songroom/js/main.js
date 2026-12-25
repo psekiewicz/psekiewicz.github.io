@@ -5,6 +5,7 @@ import { Panel } from './panel.js';
 import { Conductor } from './conductor.js';
 import { guests } from './guests.js';
 import { Words } from './words.js';
+import { Quality } from './quality.js';
 
 const $ = (id) => document.getElementById(id);
 const stage = $('stage');
@@ -33,12 +34,13 @@ let yaw = 0, pitch = .08;
 function resize() {
   if (renderer.xr.isPresenting) return;
   const w = Math.max(1, stage.clientWidth), h = Math.max(1, stage.clientHeight);
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75) * quality.now.sharp);
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.fov = w < h ? 90 : 75;
   camera.updateProjectionMatrix();
 }
+const quality = new Quality(renderer, store, resize);
 new ResizeObserver(resize).observe(stage);
 
 /* ---------- themes ---------- */
@@ -59,6 +61,7 @@ function build(theme) {
   for (const h of hands) { h.beam.material.color.set(theme.ui[2]); h.dot.material.color.set(theme.ui[1]); }
   for (const o of backdrop) o.visible = !seeThrough;
   scene.add(group);
+  quality.setWorld(group);
 }
 
 const player = new Player();
@@ -71,6 +74,7 @@ const app = {
   player,
   conductor,
   words,
+  quality,
   theme: THEMES.find((t) => t.id === store.get('theme')) || THEMES[0],
   setTheme(id) {
     const theme = THEMES.find((t) => t.id === id);
@@ -109,6 +113,26 @@ const saved = store.get('intensity');
 player.intensity = [.5, 1, 1.6].includes(+saved) ? +saved : calmUser ? .5 : 1;
 for (const r of document.querySelectorAll('[name=intensity]')) r.addEventListener('change', () => app.setIntensity(+r.value));
 paint();
+
+for (const r of document.querySelectorAll('[name=quality]')) r.addEventListener('change', () => quality.set(r.value));
+$('sharp').addEventListener('input', (e) => quality.tune('sharp', e.target.value / 100));
+$('detail').addEventListener('input', (e) => quality.tune('detail', e.target.value / 100));
+$('rate').addEventListener('change', (e) => quality.tune('rate', +e.target.value));
+const showReport = () => { $('report').textContent = quality.report; };
+function showQuality() {
+  const q = quality.now, percent = (v) => `${Math.round(v * 100)}%`;
+  for (const r of document.querySelectorAll('[name=quality]')) r.checked = r.value === quality.mode;
+  $('custom').hidden = quality.mode !== 'custom';
+  $('sharp').value = q.sharp * 100; $('sharp-now').textContent = percent(q.sharp);
+  $('detail').value = q.detail * 100; $('detail-now').textContent = percent(q.detail);
+  $('rate').value = q.rate;
+  $('about-quality').textContent = { auto: 'Starts at full quality and lowers it if movement isn’t smooth.', low: 'For the smoothest movement.', medium: 'Full sharpness, a little less detail.', high: 'Extra sharp, at 90 frames a second in the headset. May stutter.', custom: '' }[quality.mode];
+  $('about-quality').hidden = quality.mode === 'custom';
+  showReport();
+}
+quality.addEventListener('change', showQuality);
+quality.addEventListener('measure', () => { if (!quality.session) showReport(); });
+showQuality();
 
 const clock = (s) => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '0:00');
 // The song as the app understands it: one block per bar, as tall as it is loud, coloured by section
@@ -232,11 +256,13 @@ async function enter(mode) {
       seeThrough = false;
       for (const o of world.backdrop) o.visible = true;
       panel.hide();
-      resize();
+      quality.leave();
     });
+    quality.enter(session);
     await renderer.xr.setSession(session);
     wantPanel = 20; // frames to wait, so the headset has reported where your head is
   } catch (e) {
+    if (quality.session && !renderer.xr.isPresenting) quality.leave();
     $('xr-note').hidden = false;
     $('xr-note').textContent = `The headset didn’t start (${e.message || e.name}). Close other VR apps, then try again.`;
   }
@@ -257,7 +283,8 @@ build(app.theme);
 
 /* ---------- frame ---------- */
 let last = 0, slow = 0;
-renderer.setAnimationLoop((now) => {
+renderer.setAnimationLoop((now, frame) => {
+  quality.frame(now, frame);
   const dt = Math.min(.1, Math.max(0, (now - last) / 1000)); last = now;
   player.update(dt);
   const cue = conductor.update(dt);
@@ -268,7 +295,7 @@ renderer.setAnimationLoop((now) => {
   const xr = renderer.xr.isPresenting;
   if (xr) {
     const layer = renderer.xr.getBaseLayer();
-    U.uH.value = layer?.textureHeight || layer?.framebufferHeight || 1800;
+    U.uH.value = quality.size[1] || layer?.textureHeight || layer?.framebufferHeight || 1800;
     if (wantPanel && !--wantPanel) panel.show(camera);
     for (const h of hands) { buttons(h); aim(h); }
     panel.update(dt, hands.map((h) => h.hit).filter(Boolean));
