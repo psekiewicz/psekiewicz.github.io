@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Songroom</title>
+<meta name="description" content="Pick a song, pick a place, and stand inside the music. A VR music visualizer for Meta Quest, in the browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2306344f'/%3E%3Cg fill='%23ff7fa6'%3E%3Crect x='5' y='13' width='4' height='6' rx='2'/%3E%3Crect x='11' y='8' width='4' height='16' rx='2'/%3E%3Crect x='17' y='4' width='4' height='24' rx='2'/%3E%3Crect x='23' y='11' width='4' height='10' rx='2'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preload" href="fonts/anybody-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="js/main.js"></script>
+</head>
+<body>
+<main id="panel">
+  <div id="scroll">
+    <h1>Songroom</h1>
+
+    <section aria-labelledby="h-song">
+      <h2 id="h-song">Song</h2>
+      <ul id="queue"></ul>
+      <button id="import" type="button">Import songs</button>
+      <input id="file" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.opus,.flac" multiple hidden>
+      <p id="error" role="alert" hidden></p>
+      <div id="transport">
+        <button id="play" type="button">Play</button>
+        <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position in song">
+        <output id="time">0:00</output>
+      </div>
+    </section>
+
+    <fieldset id="themes">
+      <legend>Theme</legend>
+    </fieldset>
+    <p id="blurb" aria-live="polite"></p>
+
+    <fieldset id="intensity">
+      <legend>Movement</legend>
+      <label><input type="radio" name="intensity" value="0.5"><span>Calm</span></label>
+      <label><input type="radio" name="intensity" value="1" checked><span>Normal</span></label>
+      <label><input type="radio" name="intensity" value="1.6"><span>Wild</span></label>
+    </fieldset>
+  </div>
+
+  <div id="enter">
+    <button id="vr" type="button" hidden>Enter VR</button>
+    <button id="room" type="button" hidden>Play in my room</button>
+    <p id="xr-note">Checking for a headset…</p>
+  </div>
+</main>
+<div id="stage"><p id="look">Drag to look around</p><p id="drop">Drop to add your songs</p></div>
+<noscript>Songroom needs JavaScript to draw the scenes.</noscript>
+</body>
+</html>
