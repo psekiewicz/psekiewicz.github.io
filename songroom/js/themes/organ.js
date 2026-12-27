@@ -38,5 +38,5 @@ void pen(float t,vec3 p,inout float wide,inout vec3 col,inout float along){ floa
   const pegs = lines(8, 160, cord, `
 vec3 path(float t){ float a=t*TAU,R=(aS<3.5?11.:12.5)+mod(aS,4.)*.17; return vec3(cos(a)*R,aS<3.5?.02:9.6-uKick*.35,sin(a)*R); }
 void pen(float t,vec3 p,inout float wide,inout vec3 col,inout float along){ wide=.06+uKick*.04; col=ink(aS*2.+1.); along=t*70.; }`, { aS: [1, (i) => [i]] }, { grain: silk });
-  return { objects: [strings], backdrop: [space(cord), web, pegs] };
+  return { palette: cord, objects: [strings, web, pegs], backdrop: [space(cord)] };
 }

@@ -27,6 +27,7 @@ vec3 path(float t){
 void pen(float t,vec3 p,inout float wide,inout vec3 col,inout float along){
   float z=deep(t),far=max(-z,0.),k=heard(aB.y*.88,far*.011),h=struck(floor(aS.x*22.+.5),.4,3.),run=shock(far,46.,5.); wide=(.035+k*.12+h*.04)*(1.+run*.8+uKick*.3)*(1.+far*.008); wide=mix(wide,min(wide*.62,.082),uLooks.x); // in the tube they lie side by side, never over each other
   col=mix(ink(aB.x)*(1.+run*.2+h*.15),air(),smoothstep(10.,24.,z)); // the ends behind you fade out
+  if(uRoom.x>.5&&z>12.) wide=0.;
   along=z-go(); }`,
   bundles(22, 7), { grain: 'float cell=a/5.+floor(vC.r*40.)*.37,f=fract(cell),m=step(hash(vec3(floor(cell),floor(vC.g*40.),2.)),.35)*smoothstep(0.,.02,f)*smoothstep(.3,.28,f); c=mix(c,vec3(.93,.88,.76),m*.75*(1.-smoothstep(.4,.9,px)));' });
 
@@ -34,5 +35,5 @@ void pen(float t,vec3 p,inout float wide,inout vec3 col,inout float along){
   const raft = lines(15, 2, cable, `
 vec3 path(float t){ return aS<12.5?vec3((aS-6.)*.155,-.03,(t-.5)*2.3-.05):vec3((t-.5)*2.15,-.1,(aS-14.)*.95-.05); }
 void pen(float t,vec3 p,inout float wide,inout vec3 col,inout float along){ wide=.066; col=ink(aS<12.5?floor(aS/2.6):4.)*(1.+uKick*.15); }`, { aS: [1, (i) => [i]] });
-  return { objects: [runs, raft], backdrop: [space(cable)] };
+  return { palette: cable, objects: [runs, raft], backdrop: [space(cable)] };
 }

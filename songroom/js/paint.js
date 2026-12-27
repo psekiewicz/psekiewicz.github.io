@@ -2,6 +2,7 @@
 // Each brush stroke records one band. Its thickness at any point is how loud that band was when the brush
 // passed, so the paint hanging in the air is the last five seconds of the song. Every hit makes the wet paint jump, in the air and in the puddles around you.
 import { THREE, U, C, material, mesh, instanced, dome, disc, strips, rand, scatter } from './kit.js';
+import { inks } from './lines.js';
 
 const SPEED = 5.2, SECONDS = 5, SEGS = 300;
 const STRIPES = 9;
@@ -9,12 +10,13 @@ const SPLATS = 28;
 
 const PAL = ['#d9391e', '#f2b705', '#1f4fc0', '#f3a6b4', '#1d1c1a', '#e4682a', '#2f7d57', '#f4efe2', '#7fb2dc'];
 // One set of paints for each look, mixed by hand
-const SETS = [
+const MIXED = [
   PAL,
   ['#c8321c', '#ef9a2d', '#f2c230', '#7d1f1c', '#f4c9b0', '#1d1c1a', '#e4682a', '#f4efe2', '#9b2a4a'],
   ['#1f4fc0', '#8fb9dc', '#15294f', '#2f7d57', '#c9dbe6', '#e4682a', '#1f4fc0', '#f4efe2', '#4c8f9e'],
   ['#1d1c1a', '#1d1c1a', '#d9391e', '#1d1c1a', '#8b877e', '#1d1c1a', '#f2b705', '#1d1c1a', '#d9391e'],
-].map((set) => set.map((c) => new THREE.Color(c)));
+];
+const SETS = MIXED.map((set) => set.map((c) => new THREE.Color(c)));
 const paints = { value: SETS[0].map((c) => c.clone()) };
 const palette = `uniform vec3 uPal[${PAL.length}]; vec3 pal(float i){ return uPal[int(mod(floor(i+.5),${PAL.length}.))]; }`;
 
@@ -361,6 +363,7 @@ vec4 shade(){ return vec4(wet(normalize(vN),normalize(cameraPosition-vP),pal(vC)
   return {
     objects: [strokes, drips, band, shadows, bandShadow, splats, puddles, spikes, drops, pours],
     backdrop: [nothing],
+    palette: inks(MIXED, ['#f4f2ec', '#f4f2ec', '#f4f2ec', '#f4f2ec']),
     update(dt, cue) {
       S.uPour.value += dt;
       if (cue.section) S.uPour.value = 0;

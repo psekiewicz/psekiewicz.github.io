@@ -20,7 +20,7 @@ void pen(float t,vec3 p,inout float wide,inout vec3 col,inout float along){
   vec2 q=vec2(cos(aS.x),sin(aS.x))*aS.y; float r=aS.y;
   // straight rows, rings round you, wandering stripes, patches
   float row=looks(q.x/1.25,r/1.7,(q.x+sin(q.y*.22)*4.)/1.6,noise(vec3(q*.16,9.))*9.)+100.; float e=uLooks.x+uLooks.y+uLooks.z; row+=(aS.w-.5)*.16;
-  col=ink(floor(row)); col=mix(soil(),col,smoothstep(-.1,.55,t))*(1.+gust*.3+uKick*.14); wide=(.0065+aS.w*.006)*(1.+r*.075)*(1.+uKick*.3+gust*.4)*(1.-t*.55); }`,
+  col=ink(floor(row)); col=mix(soil(),col,smoothstep(-.1,.55,t))*(1.+gust*.3+uKick*.14); wide=(.0065+aS.w*.006)*(1.+r*.075)*(1.+uKick*.3+gust*.4)*(1.-t*.55); if(uRoom.x*r>9.) wide=0.; } // in your room only the near ones grow`,
   { aS: [4, () => [rand(Math.PI * 2), 1.1 + rand() ** 1.1 * 26, rand(), rand()]] }, { gloss: .05 }));
 
   // Beyond the field the hills are ploughed: one line per furrow
@@ -44,5 +44,5 @@ vec3 path(float t){ vec3 c=normalize(vec3(.42,.42,-.82))*70.,s=normalize(cross(c
   float a=q*TAU+uFlow*.02,k=spec(abs(q*2.-1.)*.9),l=2.5+mod(q*84.,2.)*1.5+k*11.+struck(floor(q*84.),.35,3.)*6.; return c+(s*cos(a)+u*sin(a))*(9.+uKick*1.2+t*l); }
 void pen(float t,vec3 p,inout float wide,inout vec3 col,inout float along){ if(aS.y>.5){ wide=.3; col=ink(aS.x+1.); } else { wide=.2*(1.-t*.5); col=ink(aS.x*84.+1.); if(mod(aS.x*84.,2.)<.5) col=ink(5.); } }`,
   { aS: [2, (i) => (i < 84 ? [i / 84, 0] : [i - 84, 1])] }, { gloss: 0 });
-  return { objects: [stalks, flock(seed, 18)], backdrop: [space(seed), land(seed, hill, 95, 'soil()'), furrows, wind, sun] };
+  return { palette: seed, objects: [stalks, flock(seed, 18), furrows, wind, sun], backdrop: [space(seed), land(seed, hill, 95, 'soil()')] };
 }

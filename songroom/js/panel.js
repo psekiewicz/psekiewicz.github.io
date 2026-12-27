@@ -128,7 +128,7 @@ export class Panel {
       this.text(q.later ? 'The new sharpness starts the next time you enter VR.' : q.mode === 'auto' ? 'Auto lowers quality when movement isn’t smooth.' : 'Auto is off: quality stays as you set it.', 48, 758, 25, { weight: 500, max: 830 });
     } else {
       g.textAlign = 'right'; this.text(fps, W - 48, 744, 28);
-      g.textAlign = 'left'; this.text('Pull the trigger or pinch anywhere to open or close this panel.', 48, 744, 28, { weight: 500 });
+      g.textAlign = 'left'; this.text(this.app.room.note || 'Pull the trigger or pinch anywhere to open or close this panel.', 48, 744, 28, { weight: 500 });
     }
     this.tex.needsUpdate = true;
   }

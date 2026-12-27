@@ -42,5 +42,5 @@ void pen(float t,vec3 p,inout float wide,inout vec3 col,inout float along){ wide
   const comet = lines(9, 90, box, `
 vec3 path(float t){ float T=uGuest.y,x=T*.42-t*.85,a=uGuest.z+(x-.7)*2.4; float r=30.+aS*.5,y=11.+sin(clamp(x,0.,1.5)*2.1)*9.+aS*.34*(1.+t*1.5); return T>6.?vec3(t,-400.,0.):vec3(cos(a)*r,y,sin(a)*r); }
 void pen(float t,vec3 p,inout float wide,inout vec3 col,inout float along){ wide=.15*(1.-t)*smoothstep(0.,.03,t)*(1.+uKick*.5); col=ink(aS+9.); along=t*40.; }`, { aS: [1, (i) => [i - 4]] }, { grain: wax });
-  return { objects: [curtains, fall, comet, flock(box, 14, { high: 7 })], backdrop: [space(box), land(box, hill), ground] };
+  return { palette: box, objects: [curtains, fall, comet, flock(box, 14, { high: 7 }), ground], backdrop: [space(box), land(box, hill)] };
 }

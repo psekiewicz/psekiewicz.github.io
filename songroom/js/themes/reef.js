@@ -63,5 +63,5 @@ vec3 path(float t){ float T=uGuest.y/15.,a=aB/22.*TAU,L=t<.86?t/.86:1.,f=max(t-.
   vec2 q=vec2(cos(a)*r*(1.+f*f*24.),sin(a)*r*.86*(1.-f*.8)); if(sin(a)<0.) q.y*=.9; float an=uGuest.z+(T-.5)*2.6-t*.72+f*abs(cos(a))*.09,R=12.5+q.x;
   return T>1.?vec3(t,-400.,0.):vec3(cos(an)*R,5.4+sin(t*4.-uTime*1.2)*.6*t+q.y+uKick*.2,sin(an)*R); }
 void pen(float t,vec3 p,inout float wide,inout vec3 col,inout float along){ wide=(.06+uKick*.03)*smoothstep(0.,.02,t)*step(t,.999); col=ink(aB<11.5?3.:1.); along=t*9.; }`, { aB: [1, (i) => [i]] }, { grain: yarn });
-  return { objects: [currents, weed, fish, jelly, whale], backdrop: [space(sea), bed] };
+  return { palette: sea, objects: [currents, weed, fish, jelly, whale, bed], backdrop: [space(sea)] };
 }

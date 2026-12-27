@@ -13,19 +13,21 @@ float haze(vec3 p){ return 1.-exp(-max(length(p)-5.,0.)*${fog.toFixed(4)}); }`;
 // code: GLSL with `vec3 path(float t)`, t running 0..1 along the line, and
 // `void pen(float t,vec3 p,inout float wide,inout vec3 col,inout float along)`: half the width in metres, colour, distance for the pattern.
 // grain: GLSL that may change `c` in the fragment shader; x = -1..1 across, a = along, px = how much of the width one pixel covers
-export function lines(count, segs, palette, code, attrs, { grain = '', order = 0, gloss = .16 } = {}) {
+export function lines(count, segs, palette, code, attrs, { grain = '', order = 0, gloss = .16, still = false } = {}) {
+  const put = (p) => (still ? p : `inRoom(${p})`); // still: already in its real place
   return instanced(strips(1, segs), material(`${palette}
 ${Object.entries(attrs).map(([k, [n]]) => `attribute ${n === 1 ? 'float' : `vec${n}`} ${k};`).join(' ')}
 varying vec3 vC,vS,vV; varying vec4 vQ;
 ${code}
 void main(){
-  float t=position.y,wide=.03,along=t; vec3 p=path(t),T=path(t+${(1 / segs).toFixed(5)})-p,col=vec3(1.);
-  pen(t,p,wide,col,along);
+  float t=position.y,wide=.03,along=t; vec3 o=path(t),p=${put('o')},T=${put(`path(t+${(1 / segs).toFixed(5)})`)}-p,col=vec3(1.);
+  pen(t,o,wide,col,along); float real=${still ? '0.' : 'uRoom.x'};
+  wide*=mix(1.,.72*clamp(length(p.xz)/max(length(o.xz),.01),.1,1.),real); // brought closer, so drawn thinner, with room to see past
   vec3 V=cameraPosition-p; float d=length(V); V/=max(d,1e-4); vec3 S=cross(T,V); S/=max(length(S),1e-5);
   // never thinner than a pixel and a half: past that a line fades into the air instead, which stops it flickering
   float least=d*1.5/(uH*projectionMatrix[1][1]),w=max(wide,least),thin=clamp(wide/least,0.,1.); if(wide<=0.) w=0.;
-  vC=mix(air(),col,(1.-haze(p))*(.25+.75*thin)); vS=S; vV=V; vQ=vec4(position.x,along,least/max(w,1e-4),wide);
-  gl_Position=projectionMatrix*viewMatrix*vec4(p+S*position.x*w,1.);
+  vC=mix(air(),col,(1.-haze(o)*(1.-real))*(.25+.75*thin)); vS=S; vV=V; vQ=vec4(position.x,along,least/max(w,1e-4),wide);
+  vec4 at=vec4(p+S*position.x*w,1.); gl_Position=projectionMatrix*viewMatrix*at;
 }`, `
 varying vec3 vC,vS,vV; varying vec4 vQ;
 vec4 shade(){

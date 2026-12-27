@@ -36,6 +36,8 @@ export const U = {
   uDrop: { value: 99 },  // seconds since the last drop
   uGuest: { value: new THREE.Vector4(0, 99, 0, 1) }, // unused, seconds since the last visitor came, random, unused
   uDetail: { value: 1 }, // 0.2..1, set by quality.js
+  uRoom: { value: new THREE.Vector3(0, 0, 2.6) }, // 1 while you see your real room, height of its floor, height of its ceiling
+  uWalls: { value: Array(64).fill(2.6) }, // metres to the nearest wall in 64 directions, set by room.js
   uH: { value: 1000 },   // height of the drawing surface in pixels, for point sizes
 };
 
@@ -43,6 +45,7 @@ const GLSL = /* glsl */`
 uniform vec4 uLooks,uGuest; uniform float uMood,uBuild,uRise,uDrop;
 uniform vec2 uHit; uniform float uKick,uSnap,uDetail;
 uniform float uTime,uFlow,uBass,uMid,uTreble,uLevel,uHistF,uH;
+uniform vec3 uRoom; uniform float uWalls[64];
 uniform float uBeats[4]; uniform vec4 uStrikes[4];
 uniform sampler2D uSpec,uHist;
 #define TAU 6.2831853
@@ -73,6 +76,13 @@ float waves(float d,float v,float w){
   float x=(d-uDrop*v*1.4)/(w*1.7); s+=2.*exp(-x*x)*exp(-uDrop*.7)*smoothstep(0.,.15,uDrop);
   return s;
 }
+float wallAt(vec2 d){ float a=mod(atan(d.y,d.x)/TAU*64.,64.); int i=min(int(a),63); return mix(uWalls[i],uWalls[(i+1)&63],fract(a)); }
+// In your real room, everything a scene draws is squeezed inside the walls: close things stay put, far things come to rest against the wall
+vec3 inRoom(vec3 p){
+  if(uRoom.x<.5||p.y<-50.) return p; // things below -50 are hidden on purpose
+  float q=length(p.xz)/max(.5,wallAt(p.xz)*.96-.08); p.xz/=sqrt(1.+q*q);
+  float up=max(p.y-1.2,0.),top=max(.4,uRoom.z-uRoom.y-1.3); p.y=uRoom.y+.03+.03*exp(min(p.y,0.)*.4)+clamp(p.y,0.,1.2)+up/(1.+up/top); return p; } // never quite the same height twice, or lines would flicker through each other
+vec4 inRoom(vec3 p,float w){ return vec4(inRoom(p),w); }
 // Pick or blend four alternatives by the current look
 float looks(float a,float b,float c,float d){ return dot(uLooks,vec4(a,b,c,d)); }
 vec3 pick(vec3 a,vec3 b,vec3 c,vec3 d){ return a*uLooks.x+b*uLooks.y+c*uLooks.z+d*uLooks.w; }
@@ -89,11 +99,11 @@ export const C = (hex) => {
 // The same thing in four colours, one for each look
 export const looks = (...hex) => `pick(${hex.map(C).join(',')})`;
 
-// vs: a full vertex shader. fs: must define `vec4 shade()`.
+// vs: a full vertex shader. `viewMatrix*vec4(` in it also fits the point into your real room. fs: must define `vec4 shade()`.
 export function material(vs, fs, { uniforms = {}, add = false, ...opts } = {}) {
   return new THREE.ShaderMaterial({
     uniforms: { ...U, ...uniforms },
-    vertexShader: GLSL + vs,
+    vertexShader: GLSL + vs.replaceAll('viewMatrix*vec4(', 'viewMatrix*inRoom('),
     fragmentShader: `${GLSL}${fs}
 void main(){
   gl_FragColor=shade();
