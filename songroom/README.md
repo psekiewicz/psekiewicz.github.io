@@ -10,6 +10,7 @@ Plain HTML and JavaScript with no build step. Needs HTTPS (GitHub Pages is fine)
 - `js/words.js`: draws the lyrics in the scene, one piece of type per word.
 - `js/quality.js`: sharpness, detail and frame rate. Auto measures the frame rate and lowers them until movement is smooth.
 - `js/kit.js`: the shared uniforms and GLSL helpers (`spec`, `hist`, `waves`, for single hits `struck`, `shock`, and `looks` for a colour in each of the four looks) every theme reads.
+- `js/lines.js`: the coloured line every scene but Wet paint is drawn with. A scene gives it a path, a width and a colour for each point along the line; `inks` holds six colours for each of the four looks.
 - `js/paint.js` and `js/themes/`: one file per theme.
 - `js/themes.js`: the list of themes, with their names and colours. To add one, write a function that returns `{ objects, backdrop }` and list it in `THEMES`.
 - `js/panel.js`: the control panel inside the headset.

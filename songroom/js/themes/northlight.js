@@ -1,80 +1,46 @@
-// Northlight: a birch wood in snow. Each trunk is a string: struck, it shivers and drops its snow.
-import { THREE, C, looks, material, mesh, instanced, points, dome, disc, strips, rand, scatter } from '../kit.js';
-import { birds } from './birds.js';
+// Northlight: crayon strokes. Curtains of upright strokes in the sky, hills drawn with one line per step.
+import { rand, scatter } from '../kit.js';
+import { inks, lines, random4, space, land, flock } from '../lines.js';
 
-const air = `
-vec3 far(){ return ${looks('#2a3a49', '#8d8f98', '#1c2733', '#c3c9ca')}; } // night, first light, deep night, snowfall by day
-vec3 glow(){ return ${looks('#9fd6a4', '#d9b9a0', '#a9c7cf', '#9aa8aa')}; }
-vec3 mist(vec3 c,vec3 p){ return mix(far(),c,exp(-max(length(p.xz)-4.,0.)*looks(.035,.05,.04,.075))); }`;
-const SIDE = 'normalize(vec3(.62,.3,-.45))';
+const box = inks([
+  ['#7ee08a', '#f3e35b', '#2fb6a3', '#f7f3e3', '#3f7fd6', '#f28a5a'],
+  ['#f6a15a', '#f7dba6', '#e2553f', '#f2c33d', '#7fb0cf', '#fbf3e2'],
+  ['#e8493a', '#f7b733', '#f6efe0', '#3f8fe0', '#59c2a0', '#f28db0'],
+  ['#d23a2e', '#1f5fb5', '#f0a51e', '#1c7a5a', '#1f2429', '#e8743b'],
+], ['#0d1b2c', '#3d5166', '#101215', '#e9ecea'], .011);
+const wax = 'float g=noise(vec3(a*9.,x*3.2,3.)); c*=mix(1.,.8+.32*smoothstep(.25,.6,g),1.-smoothstep(.15,.45,px));';
+const hill = 'float hill(vec2 p){ float r=length(p); return (noise(vec3(p*.24,2.))-.5)*.9*smoothstep(1.5,5.,r)+pow(noise(vec3(p*.055,6.)),1.6)*15.*smoothstep(9.,48.,r)-.02; }';
 
 export default function northlight() {
-  const wood = `${air}
-attribute vec4 aS; float hit;
-vec2 spot(){ // a clearing with a way out, an avenue, rings, a thicket
-  float a=aS.x,r=aS.y; vec2 A=vec2(cos(a),sin(a))*r; if(abs(A.x)<1.6&&A.y<0.) A.x=(A.x<0.?-1.:1.)*(1.6+aS.z);
-  float sd=aS.w>.5?1.:-1.; vec2 B=vec2(sd*(2.7+floor(aS.z*3.)*2.6+(aS.w-.5)*.5),(fract(aS.w*7.)-.62)*62.);
-  float R=3.8+floor(r/4.)*3.6; vec2 E=vec2(cos(a),sin(a))*R; vec2 D=vec2(cos(a),sin(a))*(2.3+pow(r/27.,1.25)*22.);
-  return A*uLooks.x+B*uLooks.y+E*uLooks.z+D*uLooks.w; }
-vec3 trunk(float t){ float id=floor(aS.w*991.); hit=struck(id,.36,3.4); vec2 b=spot(); float H=12.+aS.z*6.;
-  float k=spec(fract(aS.z*7.)*.9); vec3 p=vec3(b.x,t*H-.1,b.y); vec2 d=vec2(cos(id),sin(id));
-  p.xz+=d*(aS.z-.4)*t*1.7+vec2(sin(t*5.+id),cos(t*4.+id))*.07*t; vec2 q=normalize(b+1e-3); q=vec2(-q.y,q.x);
-  p.xz+=q*(sin(t*17.)*sin(uTime*38.+id)*hit*.2+sin(t*9.+uTime*3.+id)*k*.05)*smoothstep(0.,.05,t); return p; }`;
-  const N = 150, T = Array.from({ length: N }, (_, i) => [rand(Math.PI * 2), i < 16 ? rand(2.9, 5) : 4 + rand() ** .7 * 23, rand(), rand()]);
-  const trunks = scatter(instanced(new THREE.CylinderGeometry(1, 1, 1, 9, 22, true).translate(0, .5, 0), material(`${wood}
-varying vec3 vN,vP; varying vec4 vB;
-void main(){ float t=position.y; vec3 c=trunk(t); float r=(.075+aS.z*.085)*(1.-t*.72)*(1.+exp(-t*60.)*.5); vP=c+vec3(position.x,0.,position.z)*r; vN=normal; vB=vec4(c.y,atan(position.z,position.x),aS.w*99.,hit);
-  gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`, `${air}
-varying vec3 vN,vP; varying vec4 vB;
-vec4 shade(){
-  float y=vB.x,a=vB.y,s=vB.z; vec3 c=${C('#e8e4da')}; float soft=1.-smoothstep(.02,.12,fwidth(y));
-  // bark: short dark dashes in rows, black scars where branches fell, rough and dark at the foot
-  float row=floor(y*9.+s),h=hash(vec3(row,s,1.)),h2=hash(vec3(row,s,2.)); float f=fract(y*9.+s);
-  float dash=step(h,.5)*smoothstep(.0,.12,f)*smoothstep(.12+h*.75,.05+h*.7,f)*smoothstep(1.5,.9,abs(sin(a*.5+h2*6.))*3.*(.5+h2));
-  float k=floor(y*1.15+s*3.),kh=hash(vec3(k,s,5.)); vec2 q=vec2(sin(a*.5+kh*6.)*2.4,(fract(y*1.15+s*3.)-.5)*3.2); q.y+=abs(q.x)*.5; float scar=step(kh,.55)*smoothstep(.62,.45,length(q*vec2(1.,2.)));
-  float foot=smoothstep(1.3,.1,y+noise(vec3(a*2.,y*5.,s))*1.1); c=mix(c,${C('#23211f')},max(max(dash*.8,scar)*soft,foot*.85)); c=mix(c,${C('#a9a59c')},(1.-soft)*.35);
-  c=matte(vN,${SIDE},c,c*${looks('#53687c', '#8d8791', '#3d5268', '#a3abb0')}); c*=${looks('#a9bccb', '#f0ddd0', '#8fa6b8', '#e6e9e8')}; c*=1.+uKick*.25; c+=glow()*vB.w*.55;
-  float snow=smoothstep(.35,.7,dot(vN,normalize(vec3(-.8,0.,.6))))*smoothstep(.45,.62,noise(vec3(a,y*2.2,s)))*(1.-min(1.,vB.w*1.5)); c=mix(c,${looks('#b9c9d6', '#efe7e2', '#9fb3c4', '#f1f3f2')},snow*.9);
-  return vec4(mist(c,vP),1.); }`), N, { aS: [4, (i) => T[i]] }));
+  const curtains = scatter(lines(1900, 9, box, `
+float s1;
+vec3 path(float t){
+  float lane=floor(aS.y*4.),u=aS.x,f=uFlow*.12;
+  // curtains round the sky, one long spiral, an avenue, a crown that opens from straight above
+  float a=u*TAU+lane*.9,ra=15.+lane*6.+sin(a*3.+f+lane)*3.6+sin(a*7.-f*1.7)*1.; vec3 A=vec3(cos(a)*ra,5.+lane*2.+sin(a*2.+f)*1.6,sin(a)*ra);
+  float b=(u+lane)*.25*TAU*3.,rb=8.+(u+lane)*5.; vec3 B=vec3(cos(b+f*.4)*rb,3.+(u+lane)*3.2,sin(b+f*.4)*rb);
+  float sd=lane<1.5?-1.:1.,z=(.5-u)*76.; vec3 D=vec3(sd*(6.+mod(lane,2.)*5.+sin(z*.16+f*2.+lane)*1.9),3.2+mod(lane,2.)*3.,z-10.);
+  float rc=5.+lane*6.; vec3 E=vec3(cos(a+f*.2)*(4.5+lane*3.4),10.5-lane*2.1,sin(a+f*.2)*(4.5+lane*3.4)); vec3 p=pick(A,B,D,E);
+  float band=abs(u*2.-1.),k=heard(band*.9,aS.z*.06); s1=struck(floor(u*30.)+lane*40.,.42,3.4);
+  float l=(1.6+noise(vec3(u*22.,uFlow*.35,lane*7.))*3.2+k*8.+s1*5.+uSnap*2.+uKick*1.2)*(.65+uMood*.5)*(1.+lane*.25)*(1.-uBuild*.35)*looks(1.,1.,1.,1.5);
+  vec3 dir=normalize(vec3(p.x*.02,1.,p.z*.02)+vec3(p.x,-p.y*.2,p.z)*uLooks.w*.3); return p+dir*(t-.28)*l+vec3(0.,uDrop<2.?exp(-uDrop*2.)*3.:0.,0.); }
+void pen(float t,vec3 p,inout float wide,inout vec3 col,inout float along){ float lane=floor(aS.y*4.); wide=(.05+aS.w*.075+s1*.05)*sqrt(min(1.,t*14.+.02))*(1.-t*.55)*sqrt(clamp((1.-t)*9.,0.,1.))*(1.+uKick*.3);
+  float q=aS.x*9.+lane*1.7; col=mix(ink(floor(q)),ink(floor(q)+1.),step(hash(vec3(aS.zw*91.,2.)),fract(q))); col*=1.+s1*.25; along=t*5.+aS.z*40.; }`, random4, { grain: wax }));
 
-  const twigs = scatter(instanced(strips(1, 5), material(`${wood}
-attribute vec4 aT; varying vec3 vP;
-void main(){ float t=position.y; vec3 c=trunk(.3+aT.x*.66); float a=aT.y*TAU,l=(.7+aT.z*1.9)*(1.15-aT.x*.6); vec3 d=normalize(vec3(cos(a),.75+aT.w*.5,sin(a)));
-  vec3 p=c+d*t*l; p.y-=t*t*l*.35; p.xz+=vec2(sin(t*7.+aT.w*9.),cos(t*6.+aT.z*9.))*.06*l+vec2(sin(uTime*30.+a),0.)*hit*.09*t; vec3 s=normalize(cross(d,cameraPosition-p)); p+=s*position.x*.016*(1.-t*.7)*(1.+length(p.xz)*.05);
-  vP=p; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`, `${air}
-varying vec3 vP; vec4 shade(){ return vec4(mist(${looks('#161b20', '#3a3130', '#10151a', '#4a4745')},vP),1.); }`, { side: THREE.DoubleSide }), N * 9,
-  { aS: [4, (i) => T[i % N]], aT: [4, () => [rand(), rand(), rand(), rand()]] }));
+  // Hills: every ring follows the ground. The song pushes them up in turn, a hit runs outwards through them
+  const ground = lines(58, 220, box, `${hill}
+vec3 path(float t){ float a=t*TAU,x=aS.x,r=1.5+x*17.+x*x*x*56.; vec2 q=vec2(cos(a),sin(a))*r; float k=heard(abs(fract(t+.25)*2.-1.)*.9,x*1.4); return vec3(q.x,hill(q)+k*k*(.25+r*.075)+shock(r,15.,2.)*.5*smoothstep(1.,3.,r),q.y); }
+void pen(float t,vec3 p,inout float wide,inout vec3 col,inout float along){ float r=length(p.xz),s=shock(r,15.,2.),k=hist(abs(fract(t+.25)*2.-1.)*.9,aS.x*1.4); wide=(.02+r*.0017)*(1.+k*1.4+s*1.1); col=mix(air(),ink(aS.y),clamp(.45+k*.6+s,0.,1.)); along=t*r*6.3; }`,
+  { aS: [2, (i) => [i / 58, Math.floor(i / 4)]] }, { grain: wax });
 
-  const snow = mesh(disc(0, 90, 42, 88, 2), material(`${air}
-varying vec3 vP; float hill(vec2 p){ return (noise(vec3(p*.28,2.))-.5)*.7+(noise(vec3(p*.07,6.))-.5)*2.2*smoothstep(5.,30.,length(p)); }
-varying vec3 vN; void main(){ vec2 q=position.xz; float r=length(q),e=.25; float h=hill(q)*smoothstep(1.,4.,r); vP=vec3(q.x,h-.06+shock(r,14.,1.5)*.24*smoothstep(1.,3.,r),q.y);
-  vN=normalize(vec3(hill(q-vec2(e,0.))-hill(q+vec2(e,0.)),2.*e,hill(q-vec2(0.,e))-hill(q+vec2(0.,e)))); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`, `${air}
-varying vec3 vP,vN;
-vec4 shade(){ vec3 n=normalize(vN); float r=length(vP.xz); vec3 lit=${looks('#a3b6c5', '#eaded8', '#8299ad', '#eceeed')},low=${looks('#43586b', '#a59da6', '#2e4356', '#bcc4c6')};
-  float l=smoothstep(.12,.52,dot(n,${SIDE})); // long shadows of the trees, all lying one way
-  vec2 q=vP.xz*mat2(.588,-.809,.809,.588); float s=noise(vec3(q.x*2.1,q.y*.06,3.)); l*=mix(1.,smoothstep(.34,.44,s),looks(.75,.6,.6,.0));
-  vec3 c=mix(low,lit,l); c+=(lit*.16+glow()*.6)*shock(r,14.,1.5)+c*uKick*looks(.3,.22,.3,.07); return vec4(mist(c,vP),1.); }`));
+  // Falling strokes instead of snow
+  const fall = scatter(lines(760, 1, box, `
+vec3 path(float t){ vec3 p=vec3((aS.x-.5)*24.,mod(aS.y*9.-uTime*(.5+aS.w*.5)-uFlow*.4,9.),(aS.z-.5)*24.); vec2 o=normalize(p.xz+1e-3); p.xz+=o*(2.4+uKick*.6); p.y+=uKick*.3*aS.w+t*(.12+aS.w*.2+uSnap*.3); return p; }
+void pen(float t,vec3 p,inout float wide,inout vec3 col,inout float along){ wide=.009+aS.w*.008; col=ink(aS.x*6.); }`, random4));
 
-  // The lights: hundreds of thin upright strokes in one colour
-  const lights = scatter(instanced(strips(1, 6), material(`${air}
-attribute vec4 aS; varying vec4 vC;
-void main(){ float t=position.y,lane=floor(aS.y*3.),a=-2.9+aS.x*2.7+lane*.35,r=48.+lane*13.+sin(a*4.+uFlow*.14+lane)*8.+(aS.z-.5)*2.;
-  float b=abs(aS.x*2.-1.),k=hist(b*.88,aS.y*.08),h=struck(floor(aS.x*46.)+lane*50.,.4,3.6),fold=noise(vec3(aS.x*16.,uFlow*.35,lane*7.));
-  float y=13.+lane*6.+sin(a*3.+uFlow*.2)*3.,l=(4.+fold*9.+k*20.+h*19.+uSnap*5.)*(.6+uMood*.5); vec3 p=vec3(cos(a)*r,y+t*l,sin(a)*r); p.x+=(t*t)*2.; p.xz+=vec2(-sin(a),cos(a))*position.x*(.07+aS.w*.12);
-  vC=vec4(glow(),smoothstep(0.,.1,t)*pow(1.-t,1.3)*(.1+fold*.35+k*.35+h*.9)*looks(1.,.6,1.,.0)); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`, 'varying vec4 vC; vec4 shade(){ return vC; }',
-  { transparent: true, depthWrite: false, side: THREE.DoubleSide }), 1100, { aS: [4, () => [rand(), rand(), rand(), rand()]] }, -6));
-
-  const sky = dome(`float h=max(d.y,0.); vec3 top=${looks('#0f1a26', '#5d6c80', '#0a121b', '#b4bcbe')}; c=mix(${looks('#2a3a49', '#8d8f98', '#1c2733', '#c3c9ca')},top,smoothstep(0.,.55,h));
-  c=mix(c,${C('#dcb79c')},exp(-max(d.y,0.)*7.)*smoothstep(.2,1.,dot(normalize(d.xz),vec2(.35,-.94)))*uLooks.y*.8);`, 64, 40);
-  const stars = scatter(points(420, `float z=s.y,r=sqrt(1.-z*z); p=vec3(cos(s.x*TAU)*r,z,sin(s.x*TAU)*r)*170.; size=.35+pow(s.w,6.)*.9; col=vec4(${C('#dfe6ea')},(.35+s.z*.5)*looks(1.,.0,1.,0.));`, { add: false, plain: true }));
-  // Snow in the air, and the load that a struck tree lets go
-  const flakes = scatter(points(1300, `p=vec3((s.x-.5)*20.,mod(s.y*8.-uTime*(.45+s.w*.35),8.),(s.z-.5)*20.); p.x+=sin(uTime*.6+s.w*30.)*.35; p.xz=rot(uRise*.35)*p.xz; vec2 o=normalize(p.xz+1e-3); p.xz+=o*uKick*.8; p.y+=uKick*.25*s.w;
-  size=.018+s.w*.02; col=vec4(${looks('#c4d2dc', '#fbf3ee', '#aebfcd', '#ffffff')},looks(.55,.5,.45,.95));`, { add: false, plain: true }));
-  const fall = scatter(instanced(new THREE.PlaneGeometry(1, 1), material(`${wood}
-attribute vec4 aT; varying vec2 vU; varying float vA;
-void main(){ vec3 c=trunk(.12+aT.x*.3); float t=(1.-min(1.,hit*1.2))*.9; c.xz+=(aT.yz-.5)*(.25+t*1.3); c.y-=t*t*4.; vec4 mv=viewMatrix*vec4(c,1.); mv.xy+=position.xy*(.05+aT.w*.09); vU=position.xy*2.; vA=smoothstep(.06,.3,hit)*.9; if(vA<.01||c.y<0.) mv.y-=500.;
-  gl_Position=projectionMatrix*mv; }`, `
-varying vec2 vU; varying float vA; vec4 shade(){ return vec4(${looks('#c4d2dc', '#fbf3ee', '#b4c4d1', '#ffffff')},vA*smoothstep(1.,.5,length(vU))); }`, { transparent: true, depthWrite: false }), N * 7,
-  { aS: [4, (i) => T[i % N]], aT: [4, () => [rand(), rand(), rand(), rand()]] }, 5));
-  return { objects: [trunks, twigs, flakes, fall, birds(16, looks('#0d1217', '#2f2b2e', '#0a0e12', '#3f4243'), { high: 11 })], backdrop: [sky, stars, lights, snow] };
+  // Now and then a bundle of nine lines is drawn right across the sky
+  const comet = lines(9, 90, box, `
+vec3 path(float t){ float T=uGuest.y,x=T*.42-t*.85,a=uGuest.z+(x-.7)*2.4; float r=30.+aS*.5,y=11.+sin(clamp(x,0.,1.5)*2.1)*9.+aS*.34*(1.+t*1.5); return T>6.?vec3(t,-400.,0.):vec3(cos(a)*r,y,sin(a)*r); }
+void pen(float t,vec3 p,inout float wide,inout vec3 col,inout float along){ wide=.15*(1.-t)*smoothstep(0.,.03,t)*(1.+uKick*.5); col=ink(aS+9.); along=t*40.; }`, { aS: [1, (i) => [i - 4]] }, { grain: wax });
+  return { objects: [curtains, fall, comet, flock(box, 14, { high: 7 })], backdrop: [space(box), land(box, hill), ground] };
 }

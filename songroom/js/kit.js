@@ -62,10 +62,6 @@ float struck(float id,float share,float fade){ float s=0.;
 float shock(float d,float v,float w){ float s=0.;
   for(int i=0;i<4;i++){ vec4 k=uStrikes[i]; float x=(d-k.x*v)/w; s+=exp(-x*x)*k.y*exp(-k.x*2.2); } return s; }
 mat2 rot(float a){ float c=cos(a),s=sin(a); return mat2(c,s,-s,c); }
-// Light from above and a clear highlight: cheap, and enough to make things look solid
-vec3 shine(vec3 n,vec3 v,vec3 c,vec3 sky,vec3 low,float gloss){
-  float f=pow(1.-max(dot(n,v),0.),3.); vec3 r=reflect(-v,n);
-  return c*mix(low,sky,n.y*.5+.5)+sky*(f*.35+pow(max(dot(r,vec3(.35,.86,-.37)),0.),gloss)*.7); }
 // Shakes like a plucked string after every hit. x: where along the string
 float pluck(float x){ return sin(x-uHit.x*30.)*uHit.y*exp(-uHit.x*11.); }
 float fbm(vec3 p){ return noise(p)*.5+noise(p*2.1)*.27+noise(p*4.3)*.15+noise(p*8.7)*.08; }
@@ -80,8 +76,6 @@ float waves(float d,float v,float w){
 // Pick or blend four alternatives by the current look
 float looks(float a,float b,float c,float d){ return dot(uLooks,vec4(a,b,c,d)); }
 vec3 pick(vec3 a,vec3 b,vec3 c,vec3 d){ return a*uLooks.x+b*uLooks.y+c*uLooks.z+d*uLooks.w; }
-// Plain daylight: one side lit, one side in shade, a soft edge between
-vec3 matte(vec3 n,vec3 sun,vec3 lit,vec3 shade){ return mix(shade,lit,smoothstep(-.15,.55,dot(n,sun))); }
 // Band for a direction around the viewer: bass straight ahead, treble behind, mirrored left and right
 float around(vec2 xz){ return abs(atan(xz.x,-xz.y))/3.14159; }
 `;
