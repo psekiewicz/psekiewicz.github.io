@@ -5,6 +5,7 @@ import { Panel } from './panel.js';
 import { Conductor } from './conductor.js';
 import { Words } from './words.js';
 import { Quality } from './quality.js';
+import { Room } from './room.js';
 
 const $ = (id) => document.getElementById(id);
 const stage = $('stage');
@@ -48,12 +49,14 @@ const veil = mesh(new THREE.SphereGeometry(.4, 16, 12), new THREE.MeshBasicMater
 scene.add(veil);
 
 let world = null, next = null, seeThrough = false;
+const room = new Room(scene);
 function build(theme) {
   if (world) {
     scene.remove(world.group);
     world.group.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
   }
-  const { objects, backdrop, update } = theme.build();
+  const { objects, backdrop, update, palette } = theme.build();
+  room.dress(palette);
   const group = new THREE.Group().add(...backdrop, ...objects);
   world = { group, backdrop, update };
   words.colour(theme.lyrics);
@@ -70,6 +73,7 @@ const words = new Words(renderer);
 scene.add(words.group);
 player.addEventListener('lyrics', (e) => Words.prepare(e.detail));
 const app = {
+  room,
   player,
   conductor,
   words,
@@ -245,14 +249,15 @@ async function enter(mode) {
   if (opening || renderer.xr.isPresenting) return;
   opening = true;
   // Ask for the session first: the browser only allows it straight after the click.
-  const request = navigator.xr.requestSession(mode, { requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking'] });
+  const request = navigator.xr.requestSession(mode, { requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking', ...(mode === 'immersive-ar' ? ['plane-detection', 'mesh-detection'] : [])] });
   if (!player.playing) player.play();
   try {
     const session = await request;
     seeThrough = mode === 'immersive-ar';
     for (const o of world.backdrop) o.visible = !seeThrough;
+    if (seeThrough) room.enter(session);
     session.addEventListener('end', () => {
-      seeThrough = false;
+      seeThrough = false; room.leave();
       for (const o of world.backdrop) o.visible = true;
       panel.hide();
       quality.leave();
@@ -261,7 +266,7 @@ async function enter(mode) {
     await renderer.xr.setSession(session);
     wantPanel = 20; // frames to wait, so the headset has reported where your head is
   } catch (e) {
-    if (quality.session && !renderer.xr.isPresenting) quality.leave();
+    if (quality.session && !renderer.xr.isPresenting) { quality.leave(); room.leave(); seeThrough = false; for (const o of world.backdrop) o.visible = true; }
     $('xr-note').hidden = false;
     $('xr-note').textContent = `The headset didn’t start (${e.message || e.name}). Close other VR apps, then try again.`;
   }
@@ -273,7 +278,7 @@ $('room').addEventListener('click', () => enter('immersive-ar'));
 (async () => {
   const can = async (m) => { try { return !!(await navigator.xr?.isSessionSupported(m)); } catch { return false; } };
   const [vr, ar] = await Promise.all([can('immersive-vr'), can('immersive-ar')]);
-  $('vr').hidden = !vr; $('room').hidden = !ar;
+  $('vr').hidden = !vr; $('room').hidden = $('room-note').hidden = !ar;
   $('xr-note').hidden = vr || ar;
   $('xr-note').textContent = 'No headset found here. Open this page in the Browser app on your Quest to step inside. This preview works on any screen.';
 })();
@@ -292,12 +297,15 @@ renderer.setAnimationLoop((now, frame) => {
 
   const xr = renderer.xr.isPresenting;
   if (xr) {
+    room.update(dt, frame, renderer.xr.getReferenceSpace());
+    words.group.scale.setScalar(Math.min(1, Math.max(.35, (room.reach(words.group.rotation.y) - .3) / 3.1))); // never behind a wall
     const layer = renderer.xr.getBaseLayer();
     U.uH.value = quality.size[1] || layer?.textureHeight || layer?.framebufferHeight || 1800;
     if (wantPanel && !--wantPanel) panel.show(camera);
     for (const h of hands) { buttons(h); aim(h); }
     panel.update(dt, hands.map((h) => h.hit).filter(Boolean));
   } else {
+    words.group.scale.setScalar(1);
     U.uH.value = renderer.domElement.height;
     camera.position.set(0, EYE, 0);
     camera.rotation.set(pitch, yaw, 0, 'YXZ');
@@ -317,4 +325,4 @@ renderer.setAnimationLoop((now, frame) => {
   veil.position.copy(camera.position);
   renderer.render(scene, camera);
 });
-window.songroom = { app, U, renderer, scene, camera, panel }; // handy from the console
+window.songroom = { app, U, room, renderer, scene, camera, panel }; // handy from the console

@@ -10,8 +10,10 @@ Plain HTML and JavaScript with no build step. Needs HTTPS (GitHub Pages is fine)
 - `js/words.js`: draws the lyrics in the scene, one piece of type per word.
 - `js/quality.js`: sharpness, detail and frame rate. Auto measures the frame rate and lowers them until movement is smooth.
 - `js/kit.js`: the shared uniforms and GLSL helpers (`spec`, `hist`, `waves`, for single hits `struck`, `shock`, and `looks` for a colour in each of the four looks) every theme reads.
+- `js/lines.js`: the coloured line every scene but Wet paint is drawn with. A scene gives it a path, a width and a colour for each point along the line; `inks` holds six colours for each of the four looks.
+- `js/room.js`: “Play in my room”. Reads walls, ceiling, furniture and the room mesh from the headset (WebXR plane and mesh detection), fits every scene inside them (`inRoom` in `js/kit.js`) and draws lines on the furniture. Room data stays on the headset.
 - `js/paint.js` and `js/themes/`: one file per theme.
-- `js/themes.js`: the list of themes, with their names and colours. To add one, write a function that returns `{ objects, backdrop }` and list it in `THEMES`.
+- `js/themes.js`: the list of themes, with their names and colours. To add one, write a function that returns `{ objects, backdrop, palette }` (`backdrop`: what hides your real room) and list it in `THEMES`.
 - `js/panel.js`: the control panel inside the headset.
 - `js/main.js`: page, renderer, WebXR session and controllers.
 - `vendor/`: three.js r188, minified with esbuild (MIT), and js-yaml 5.6 (MIT), loaded only for YAML lyrics. `fonts/`: Anybody (OFL).
